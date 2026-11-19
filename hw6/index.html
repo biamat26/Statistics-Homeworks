@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HMWK 6 — Statistical Independence | Statistics Homework</title>
+  <link rel="stylesheet" href="../hw5/katex/katex.min.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="hw6.css">
+</head>
+<body>
+  <header>
+    <p><a href="../index.html">← Back to all homeworks</a></p>
+    <span class="tag">HMWK 6</span>
+    <h1>Statistical Independence and the χ² Test</h1>
+    <p class="subtitle">From raw bivariate records to the contingency table, marginal and conditional frequencies, expected counts under independence, the χ² statistic and its p-value — and why association is not causation.</p>
+  </header>
+
+  <main>
+    <nav class="toc">
+      <a href="#theory">1. Theory</a>
+      <a href="#data">2. Data</a>
+      <a href="#table">3. Contingency table</a>
+      <a href="#cond">4. Conditional frequencies</a>
+      <a href="#expected">5. Expected frequencies</a>
+      <a href="#test">6. χ² test</a>
+      <a href="#causal">7. Association vs. causality</a>
+    </nav>
+
+    <!-- ================================================================ -->
+    <section id="theory">
+      <h2>1. Independence in probability and in statistics</h2>
+      <div class="two">
+        <div class="box"><h4>Probability</h4>
+          <p>Two events A and B are independent when knowing that one happened does not change the probability of the other:</p>
+          <div class="math">$$\begin{gathered}P(A\cap B) = P(A)\,P(B)\\ \iff\; P(A\mid B) = P(A)\ \ \text{(when } P(B)>0\text{)}\end{gathered}$$</div>
+          <p>Two discrete random variables X and F are independent when this holds for every pair of values:</p>
+          <div class="math">$$P(X=x_i,\,F=f_j) = P(X=x_i)\,P(F=f_j)\quad \forall i,j .$$</div>
+          <p>Equivalently, the conditional distribution of F given X = x<sub>i</sub> is the same for every i, and equals the marginal distribution of F.</p></div>
+        <div class="box"><h4>Statistics (observed data)</h4>
+          <p>On n observations with counts n<sub>ij</sub>, row totals n<sub>i·</sub> and column totals n<sub>·j</sub>, the empirical version of the definition is</p>
+          <div class="math">$$\frac{n_{ij}}{n} = \frac{n_{i\cdot}}{n}\cdot\frac{n_{\cdot j}}{n} \iff n_{ij} = \frac{n_{i\cdot}\,n_{\cdot j}}{n} = E_{ij}.$$</div>
+          <p>Real samples never satisfy it exactly, because of random fluctuations. The question becomes: <em>are the deviations from E<sub>ij</sub> too large to be due to chance?</em> Pearson's χ² test answers it.</p></div>
+      </div>
+      <div class="math result">$$\chi^2 = \sum_{i=1}^{r}\sum_{j=1}^{c} \frac{(n_{ij} - E_{ij})^2}{E_{ij}}, \qquad \text{under } H_0\text{: } \chi^2 \;\overset{\text{approx.}}{\sim}\; \chi^2_{(r-1)(c-1)} .$$</div>
+      <ul>
+        <li><strong>H₀</strong>: X and F are independent. <strong>H₁</strong>: they are associated (dependent).</li>
+        <li>The degrees of freedom are (r − 1)(c − 1): once the marginal totals are fixed, only that many cells are free.</li>
+        <li><strong>p-value</strong> = P(χ²<sub>df</sub> ≥ observed value): the probability of a discrepancy at least this large if H₀ were true. Reject H₀ at level α (here 5%) when p &lt; α.</li>
+        <li>The χ² approximation needs enough data: the usual rule is E<sub>ij</sub> ≥ 5 in all (or at least 80%) of the cells.</li>
+        <li>χ² grows with n, so it measures <em>evidence</em>, not <em>strength</em>. The strength of association is measured by <strong>Cramér's V</strong> = √(χ² / (n·(min(r, c) − 1))), from 0 (independence) to 1 (perfect association).</li>
+      </ul>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="data">
+      <h2>2. The data</h2>
+      <div class="controls">
+        <label>Dataset
+          <select id="ds">
+            <option value="titanic" selected>Titanic: class × survival (real)</option>
+            <option value="berkeley">UC Berkeley 1973: gender × admission (real)</option>
+            <option value="synthetic">Synthetic security alerts: server × severity</option>
+            <option value="custom">Paste your own data</option>
+          </select>
+        </label>
+        <label class="syn">n alerts
+          <input id="synN" type="number" min="20" max="200000" value="500">
+        </label>
+        <label class="syn">dependence strength
+          <input id="synS" type="range" min="0" max="1" step="0.05" value="0">
+        </label>
+        <span class="syn mono" id="synSLabel"></span>
+        <button id="synGo" class="syn primary">Generate</button>
+      </div>
+      <div class="controls custom">
+        <label class="wide">Records, one per line: <code>x, f</code> (header line optional)
+          <textarea id="csv" rows="6" spellcheck="false">x,f
+phishing,blocked
+phishing,blocked
+phishing,clicked
+malware,blocked
+malware,blocked
+malware,blocked
+phishing,clicked
+malware,clicked
+phishing,blocked
+malware,blocked</textarea>
+        </label>
+        <button id="csvGo" class="primary">Analyse</button>
+      </div>
+      <p id="dsInfo" class="muted"></p>
+      <div class="raw">
+        <div class="table-wrap"><table id="rawTable"></table></div>
+        <div>
+          <h4>How the table is built</h4>
+<pre><code><span class="c">// records: array of [x, f]</span>
+const rows = [...new Set(records.map(r =&gt; r[0]))];
+const cols = [...new Set(records.map(r =&gt; r[1]))];
+const n = rows.map(() =&gt; cols.map(() =&gt; 0));
+for (const [x, f] of records)
+  n[rows.indexOf(x)][cols.indexOf(f)] += 1;</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="table">
+      <h2>3. Contingency table and marginal frequencies</h2>
+      <div class="controls">
+        <label>Show
+          <select id="tMode">
+            <option value="abs" selected>absolute frequencies n<sub>ij</sub></option>
+            <option value="rel">relative frequencies n<sub>ij</sub>/n</option>
+            <option value="pct">percentages</option>
+          </select>
+        </label>
+      </div>
+      <div class="table-wrap"><table id="ctTable" class="ct"></table></div>
+      <p class="muted">The last row and column are the <strong>marginal</strong> distributions: of X (row totals n<sub>i·</sub>) and of F (column totals n<sub>·j</sub>), each one ignoring the other variable.</p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="cond">
+      <h2>4. Conditional frequencies</h2>
+      <div class="two">
+        <div><h4>Distribution of F given X (row profiles)</h4>
+          <div class="math">$$f(F=f_j \mid X=x_i) = \frac{n_{ij}}{n_{i\cdot}}$$</div>
+          <div class="table-wrap"><table id="rowProf" class="ct"></table></div></div>
+        <div><h4>Distribution of X given F (column profiles)</h4>
+          <div class="math">$$f(X=x_i \mid F=f_j) = \frac{n_{ij}}{n_{\cdot j}}$$</div>
+          <div class="table-wrap"><table id="colProf" class="ct"></table></div></div>
+      </div>
+      <div class="charts single">
+        <figure><canvas id="cProf"></canvas><figcaption>Each bar is the conditional distribution of F within one category of X; the last bar is the marginal distribution of F. Under independence all the bars would look the same.</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="expected">
+      <h2>5. Expected frequencies under independence</h2>
+      <div class="math">$$E_{ij} = \frac{n_{i\cdot}\; n_{\cdot j}}{n} \qquad \bigl(\text{same marginals as the data, conditional profiles all equal to the marginal}\bigr)$$</div>
+      <div class="table-wrap"><table id="expTable" class="ct"></table></div>
+      <h4>Where the data depart from independence</h4>
+      <p class="muted">Each cell shows the observed count, the expected count and the standardized (Pearson) residual r<sub>ij</sub> = (n<sub>ij</sub> − E<sub>ij</sub>)/√E<sub>ij</sub>; χ² = Σ r<sub>ij</sub>². Blue: more than expected; red: fewer. |r| &gt; 2 is a notable departure.</p>
+      <div class="table-wrap"><table id="resTable" class="ct heat"></table></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="test">
+      <h2>6. The χ² test</h2>
+      <div id="testCards" class="info-grid"></div>
+      <div id="verdict" class="verdict"></div>
+      <div class="charts">
+        <figure><canvas id="cChi"></canvas><figcaption><b>χ² distribution</b> with the degrees of freedom of the table, the 5% critical value (dashed) and the observed statistic (gold). The p-value is the area to the right of the observed value.</figcaption></figure>
+        <figure><canvas id="cPerm"></canvas><figcaption><b>Permutation test.</b> Shuffling the F column breaks any link with X while keeping both marginals. Histogram of χ² over the shuffles (density), with the theoretical χ² curve. The share of shuffles at least as extreme as the data is a p-value that needs no large-sample approximation.</figcaption></figure>
+      </div>
+      <div class="controls">
+        <label>Scale all counts by
+          <select id="scale"><option value="0.1">× 0.1</option><option value="0.25">× 0.25</option><option value="1" selected>× 1</option><option value="4">× 4</option><option value="10">× 10</option></select>
+        </label>
+        <span class="muted">Same proportions, different sample size: χ² and the p-value change, Cramér's V does not.</span>
+      </div>
+      <div class="table-wrap"><table id="scaleTable"></table></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="causal">
+      <h2>7. Interpretation: association is not causation</h2>
+      <p>
+        Rejecting independence tells us that X and F are <strong>associated</strong>: knowing X changes what we expect
+        about F. It does not tell us <em>why</em>. An association can come from
+      </p>
+      <ul>
+        <li><strong>a causal effect</strong> of X on F (or of F on X: <em>reverse causation</em>);</li>
+        <li><strong>a confounder</strong>: a third variable Z that influences both;</li>
+        <li><strong>selection</strong>: the way the sample was collected (e.g. only incidents that were reported);</li>
+        <li><strong>chance</strong>: with α = 5%, one test in twenty on independent variables rejects H₀ anyway.</li>
+      </ul>
+      <p>Causal claims need a design that rules these out: randomized experiments, or careful adjustment for confounders.</p>
+
+      <h3>A real example: the 1973 Berkeley admissions (Simpson's paradox)</h3>
+      <p>
+        Aggregated over all departments, men were admitted far more often than women, and the χ² test rejects
+        independence very strongly. Was the university discriminating against women? Splitting the same records by
+        <strong>department</strong> (the third variable Z) tells a different story.
+      </p>
+      <div class="table-wrap"><table id="deptTable"></table></div>
+      <div class="charts single">
+        <figure><canvas id="cDept"></canvas><figcaption>Admission rate by department for men (blue) and women (orange); bar width proportional to the number of applicants of each gender. Women applied mostly to the departments with low admission rates (C–F), men to those with high rates (A, B).</figcaption></figure>
+      </div>
+      <p>
+        Within departments, gender and admission are independent in five departments out of six, and in the only one
+        where they are not (A) the association favours women. The aggregated association is produced by the confounder:
+        <strong>department choice</strong> is related both to gender and to the chance of admission. Aggregating over it creates
+        an association that does not reflect how each department treated its applicants. The same data, analysed at two
+        levels, lead to opposite conclusions: the χ² test is right both times, but it answers a question about association,
+        not about cause.
+      </p>
+
+      <h3>Conclusions for the datasets on this page</h3>
+      <ul>
+        <li><strong>Titanic.</strong> Class and survival are strongly dependent (χ² ≈ 190 with 3 df, p ≈ 10⁻⁴¹, V ≈ 0.29): 62% of
+          first-class passengers survived against 25% in third class and 24% of the crew. A causal reading (access to the
+          lifeboats) is plausible, but sex is a confounder: the crew was almost all male and the rule was “women and children
+          first”, so part of the class effect is a sex effect.</li>
+        <li><strong>Berkeley.</strong> Strong association in the aggregate (χ² ≈ 92, p ≈ 10⁻²¹) but weak strength (V ≈ 0.14), and it
+          disappears once the department is taken into account.</li>
+        <li><strong>Synthetic alerts.</strong> With strength 0 the generator draws severity independently of the server: the test
+          usually does not reject H₀ (and rejects it in about 5% of the runs, as it should). Increasing the strength or the number of
+          alerts makes the dependence detectable.</li>
+        <li><strong>Not rejecting H₀ is not proof of independence:</strong> with few data even a real association can go unnoticed
+          (low power). And a significant χ² with a tiny V means a real but negligible association.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Statistics Homework · HMWK 6 · <a href="../index.html">All homeworks</a></p>
+  </footer>
+
+  <script src="../hw5/katex/katex.min.js"></script>
+  <script src="../hw5/katex/contrib/auto-render.min.js"></script>
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
