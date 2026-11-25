@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HMWK 7 — Modes of Convergence and Bayesian Inference | Statistics Homework</title>
+  <link rel="stylesheet" href="../hw5/katex/katex.min.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="hw7.css">
+</head>
+<body>
+  <header>
+    <p><a href="../index.html">← Back to all homeworks</a></p>
+    <span class="tag">HMWK 7</span>
+    <h1>Modes of Convergence · Conditional Probability and Bayesian Inference</h1>
+    <p class="subtitle">Part 1: almost sure, in probability, in mean square and in distribution — what each one means, how they are related, where they appear in the LLN and the CLT, and why √n is everywhere. Part 2: conditional probability, Bayes' theorem, and how prior and likelihood combine into the posterior.</p>
+  </header>
+
+  <main>
+    <nav class="toc">
+      <a href="#modes">1. Four modes</a>
+      <a href="#relations">2. Relations</a>
+      <a href="#lln">3. LLN</a>
+      <a href="#clt">4. CLT</a>
+      <a href="#sqrtn">5. Why √n</a>
+      <a href="#cond">6. Conditional probability</a>
+      <a href="#bayes">7. Bayes' theorem</a>
+      <a href="#ids">8. Example: intrusion alarms</a>
+      <a href="#beta">9. Example: estimating a rate</a>
+      <a href="#pros">10. Advantages and limits</a>
+    </nav>
+
+    <h2 class="part">Part 1 — Modes of convergence</h2>
+
+    <!-- ================================================================ -->
+    <section id="modes">
+      <h2>1. Four ways a sequence of random variables can converge</h2>
+      <p>
+        A random variable is a function X(ω) of the outcome ω of an experiment, so “X<sub>n</sub> → X” can mean several
+        different things: that the <em>values</em> converge for (almost) every outcome, that large deviations become
+        <em>unlikely</em>, that the <em>average squared error</em> vanishes, or only that the <em>distributions</em> become
+        similar. Let X<sub>1</sub>, X<sub>2</sub>, … and X be random variables on the same probability space.
+      </p>
+      <div class="grid4">
+        <div class="box"><h4>Almost sure (a.s.)</h4>
+          <div class="math">$$P\Bigl(\lim_{n\to\infty} X_n = X\Bigr) = 1$$</div>
+          <p>Path by path: for almost every outcome ω the sequence of numbers X<sub>n</sub>(ω) converges to X(ω). Equivalently, for every ε &gt; 0, P(sup<sub>k≥n</sub> |X<sub>k</sub> − X| &gt; ε) → 0: from some point on, the path <em>never again</em> leaves the ε-band.</p></div>
+        <div class="box"><h4>In probability</h4>
+          <div class="math">$$\forall\varepsilon>0:\quad P\bigl(|X_n - X| > \varepsilon\bigr) \xrightarrow[n\to\infty]{} 0$$</div>
+          <p>At each <em>fixed</em> large n, a big deviation is unlikely. It says nothing about the whole path: a single trajectory may still leave the ε-band infinitely often, as long as it does so more and more rarely.</p></div>
+        <div class="box"><h4>In mean square (L²)</h4>
+          <div class="math">$$E\bigl[(X_n - X)^2\bigr] \xrightarrow[n\to\infty]{} 0$$</div>
+          <p>The average squared error vanishes. For an estimator of θ this is the mean squared error, MSE = Var + bias², so L² convergence means: unbiased in the limit <em>and</em> variance going to 0. More generally, L<sup>p</sup>: E|X<sub>n</sub> − X|<sup>p</sup> → 0.</p></div>
+        <div class="box"><h4>In distribution (in law)</h4>
+          <div class="math">$$F_{X_n}(x) \xrightarrow[n\to\infty]{} F_X(x)\ \text{ at every continuity point of } F_X$$</div>
+          <p>Only the <em>laws</em> converge: probabilities of events about X<sub>n</sub> approach those about X. The variables need not be close, nor even defined on the same space. Equivalently E[g(X<sub>n</sub>)] → E[g(X)] for every bounded continuous g.</p></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="relations">
+      <h2>2. How the four modes are related</h2>
+      <div class="diagram">
+        <div class="node">almost sure</div><div class="arrow">⟹</div>
+        <div class="node strong">in probability</div><div class="arrow">⟹</div>
+        <div class="node">in distribution</div>
+        <div class="node l2">mean square (L²)</div><div class="arrow up">⟹</div>
+      </div>
+      <ul>
+        <li><strong>L² ⟹ in probability</strong>, by Chebyshev–Markov: <span class="im">$P(|X_n-X|>\varepsilon) \le \frac{E[(X_n-X)^2]}{\varepsilon^2}$</span>.</li>
+        <li><strong>a.s. ⟹ in probability</strong>: if the whole path eventually stays in the band, then in particular it is in the band at time n.</li>
+        <li><strong>in probability ⟹ in distribution</strong>; the converse holds only when the limit is a <em>constant</em>.</li>
+        <li>No other implication holds in general. The counterexamples below show each gap with a simulation (U is uniform on (0, 1), Z standard normal).</li>
+      </ul>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Sequence</th><th>a.s.</th><th>in prob.</th><th>L²</th><th>in distr.</th><th>Why</th></tr></thead>
+          <tbody>
+            <tr><td>Independent X<sub>n</sub> ~ Bernoulli(1/n), limit 0</td><td class="no">✗</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td>P(X<sub>n</sub> = 1) = E[X<sub>n</sub>²] = 1/n → 0, but Σ1/n = ∞, so by the second Borel–Cantelli lemma X<sub>n</sub> = 1 infinitely often on almost every path.</td></tr>
+            <tr><td>Independent X<sub>n</sub> ~ Bernoulli(1/n²), limit 0</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td class="yes">✓</td><td>Σ1/n² &lt; ∞: by the first Borel–Cantelli lemma only finitely many 1s occur on almost every path.</td></tr>
+            <tr><td>X<sub>n</sub> = n · 1{U &lt; 1/n}, limit 0</td><td class="yes">✓</td><td class="yes">✓</td><td class="no">✗</td><td class="yes">✓</td><td>For every U &gt; 0 the path is 0 as soon as n &gt; 1/U, but E[X<sub>n</sub>²] = n² · 1/n = n → ∞: rare but huge values.</td></tr>
+            <tr><td>X<sub>n</sub> = Z for all n, limit X = −Z</td><td class="no">✗</td><td class="no">✗</td><td class="no">✗</td><td class="yes">✓</td><td>X<sub>n</sub> and −Z have the same N(0, 1) law, yet |X<sub>n</sub> − X| = 2|Z| never shrinks.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="controls">
+        <label>paths
+          <input id="ceM" type="number" min="100" max="20000" value="2000">
+        </label>
+        <label>n up to
+          <select id="ceN"><option>1000</option><option selected>10000</option><option>100000</option></select>
+        </label>
+        <button id="ceRun" class="primary">Simulate</button>
+      </div>
+      <div class="charts">
+        <figure><canvas id="cBC"></canvas><figcaption><b>Bernoulli(1/n) vs Bernoulli(1/n²).</b> Fraction of paths with a 1 at time n (dots, → 0 in both cases: convergence in probability) and fraction of paths that still have a 1 <em>somewhere after</em> n (lines). For 1/n that fraction stays at 1: no a.s. convergence. For 1/n² it goes to 0.</figcaption></figure>
+        <figure><canvas id="cSpike"></canvas><figcaption><b>n·1{U &lt; 1/n}.</b> Fraction of nonzero values (→ 0: a.s. and in probability) against the sample mean square E[X<sub>n</sub>²] (grows like n: no L² convergence).</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="lln">
+      <h2>3. The Law of Large Numbers: three modes for the same average</h2>
+      <p>For i.i.d. X<sub>1</sub>, X<sub>2</sub>, … with mean μ, the sample mean X̄<sub>n</sub> = (X<sub>1</sub> + … + X<sub>n</sub>)/n converges to μ. Each version of the LLN uses a different mode:</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Statement</th><th>Mode</th><th>Assumptions</th><th>Proof idea</th></tr></thead>
+          <tbody>
+            <tr><td>E[(X̄<sub>n</sub> − μ)²] = σ²/n → 0</td><td>L²</td><td>finite variance (uncorrelated is enough)</td><td>additivity of variance: one line</td></tr>
+            <tr><td><b>Weak LLN</b>: X̄<sub>n</sub> → μ in probability</td><td>probability</td><td>finite variance (Chebyshev) or just E|X| &lt; ∞ (Khinchin)</td><td>Chebyshev: P(|X̄<sub>n</sub> − μ| &gt; ε) ≤ σ²/(nε²)</td></tr>
+            <tr><td><b>Strong LLN</b>: X̄<sub>n</sub> → μ almost surely</td><td>a.s.</td><td>i.i.d. with E|X| &lt; ∞ (Kolmogorov)</td><td>Borel–Cantelli on subsequences, or martingales</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The weak law says “at a fixed large n, X̄<sub>n</sub> is probably close to μ”. The strong law says “the running
+        average of <em>your</em> sequence of observations settles at μ and stays there”: this is what justifies interpreting
+        probabilities as long-run frequencies and estimating expectations by Monte Carlo.
+      </p>
+      <div class="controls">
+        <label>distribution
+          <select id="llnD">
+            <option value="exp" selected>Exponential(1): μ = 1, σ² = 1</option>
+            <option value="bern">Bernoulli(0.3): μ = 0.3</option>
+            <option value="pareto">Pareto(α = 1.5): μ = 3, σ² = ∞</option>
+            <option value="cauchy">Cauchy: no mean at all</option>
+          </select>
+        </label>
+        <label>ε
+          <input id="llnE" type="number" min="0.01" max="1" step="0.01" value="0.1">
+        </label>
+        <button id="llnRun" class="primary">Simulate 1000 paths</button>
+      </div>
+      <div class="charts">
+        <figure><canvas id="cLLNpaths"></canvas><figcaption><b>Running averages</b> X̄<sub>n</sub> of 40 paths (n on a log scale) with the band μ ± ε. Each path eventually stays inside (SLLN). For the Cauchy distribution there is no μ and the averages never settle.</figcaption></figure>
+        <figure><canvas id="cLLNprob"></canvas><figcaption><b>Probability vs almost sure.</b> Over 1000 paths: fraction outside the band <em>at</em> time n, P(|X̄<sub>n</sub> − μ| &gt; ε) (weak LLN, blue), and fraction that are outside <em>at some time after</em> n, P(sup<sub>k≥n</sub>|X̄<sub>k</sub> − μ| &gt; ε) (strong LLN, gold). The second is always larger; both go to 0. Dashed: Chebyshev bound σ²/(nε²).</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="clt">
+      <h2>4. The Central Limit Theorem: convergence in distribution only</h2>
+      <div class="math result">$$\frac{\sqrt n\,(\bar X_n - \mu)}{\sigma} \;\xrightarrow{\ d\ }\; N(0,1) \qquad \text{for i.i.d. } X_i \text{ with } 0<\sigma^2<\infty .$$</div>
+      <p>
+        The CLT is a statement about the <em>law</em> of the standardized mean: P(Z<sub>n</sub> ≤ z) → Φ(z). It cannot be
+        upgraded to convergence in probability or almost surely: the sequence Z<sub>n</sub> = √n(X̄<sub>n</sub> − μ)/σ does
+        not settle at any value, it keeps fluctuating forever. Its fluctuations are described by the <em>law of the iterated
+        logarithm</em>: lim sup Z<sub>n</sub> / √(2 ln ln n) = 1 almost surely.
+      </p>
+      <div class="controls">
+        <label>distribution of X
+          <select id="cltD">
+            <option value="exp" selected>Exponential(1) (skewed)</option>
+            <option value="unif">Uniform(0, 1)</option>
+            <option value="bern">Bernoulli(0.1)</option>
+          </select>
+        </label>
+        <button id="cltRun" class="primary">Simulate</button>
+      </div>
+      <div id="cltGrid" class="charts four"></div>
+      <div class="charts single">
+        <figure><canvas id="cZpaths"></canvas><figcaption><b>Paths of Z<sub>n</sub> = √n(X̄<sub>n</sub> − μ)/σ</b> for 12 sequences (log scale in n). Their distribution at each n is close to N(0, 1), but no single path converges: they wander between the curves ±√(2 ln ln n) (law of the iterated logarithm, dashed).</figcaption></figure>
+      </div>
+      <h3>Other results built on these modes</h3>
+      <ul>
+        <li><strong>Consistency</strong> of an estimator θ̂<sub>n</sub>: θ̂<sub>n</sub> → θ in probability (weak) or a.s. (strong). A sufficient condition is MSE → 0 (L²).</li>
+        <li><strong>Slutsky's theorem</strong>: if X<sub>n</sub> → X in distribution and Y<sub>n</sub> → c in probability, then X<sub>n</sub>Y<sub>n</sub> → cX and X<sub>n</sub> + Y<sub>n</sub> → X + c in distribution. It is why we can replace σ by the sample standard deviation S in √n(X̄<sub>n</sub> − μ)/S and still get N(0, 1): the basis of the t-statistic and of large-sample confidence intervals.</li>
+        <li><strong>Continuous mapping theorem</strong> and the <strong>delta method</strong>: √n(g(X̄<sub>n</sub>) − g(μ)) → N(0, g′(μ)²σ²) in distribution.</li>
+        <li><strong>Glivenko–Cantelli</strong>: the empirical CDF converges to the true CDF uniformly, almost surely (the foundation of the Kolmogorov–Smirnov test).</li>
+        <li><strong>Asymptotic normality of the MLE</strong>: √n(θ̂<sub>MLE</sub> − θ) → N(0, 1/I(θ)) in distribution, with I the Fisher information.</li>
+      </ul>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="sqrtn">
+      <h2>5. Why √n appears everywhere</h2>
+      <p>The answer is the <strong>additivity of variance</strong>. For any random variables,</p>
+      <div class="math">$$\operatorname{Var}\Bigl(\sum_{i=1}^n X_i\Bigr) = \sum_{i=1}^n \operatorname{Var}(X_i) + 2\sum_{i \lt j}\operatorname{Cov}(X_i, X_j).$$</div>
+      <p>If the X<sub>i</sub> are independent (uncorrelated is enough) all covariances vanish, and with a common variance σ²:</p>
+      <div class="math result">$$\operatorname{Var}(S_n) = n\sigma^2 \;\Rightarrow\; \operatorname{sd}(S_n) = \sigma\sqrt n, \qquad \operatorname{Var}(\bar X_n) = \frac{\sigma^2}{n} \;\Rightarrow\; \operatorname{sd}(\bar X_n) = \frac{\sigma}{\sqrt n}.$$</div>
+      <ul>
+        <li><strong>Standard deviations add like the sides of a right triangle</strong>, not like lengths: independent errors partially cancel. n independent errors of size σ give a total of size σ√n, not σn.</li>
+        <li><strong>The three scalings</strong> of S<sub>n</sub> − nμ: dividing by n gives something that goes to 0 (LLN); dividing by 1 gives something that spreads out like √n; dividing by √n is the unique scale at which the fluctuations stay of constant size, and there their shape becomes Gaussian (CLT). Dividing by n<sup>α</sup> with α &lt; ½ still blows up, with α &gt; ½ it collapses to 0.</li>
+        <li><strong>In inference</strong>: the standard error of the mean is σ/√n, a 95% confidence interval is X̄ ± 1.96·σ/√n, and its width shrinks only as 1/√n: <em>to halve the error you need four times the data</em>, to gain one decimal digit a hundred times. The same √n governs the MLE, the posterior width in Bayesian inference (section 10) and the error of Monte Carlo methods.</li>
+        <li><strong>Without independence the rule breaks.</strong> If every pair has correlation ρ &gt; 0, then Var(X̄<sub>n</sub>) = σ²(1/n + ρ(n−1)/n) → ρσ²: averaging stops helping. For positively autocorrelated data (AR(1) with coefficient φ) the variance still decreases as 1/n, but as if there were only n(1 − φ)/(1 + φ) independent observations (the <em>effective sample size</em>). And without finite variance (Cauchy, Pareto with α ≤ 2) there is no σ√n at all.</li>
+      </ul>
+      <div class="controls">
+        <label>correlation
+          <input id="rho" type="number" min="0" max="0.95" step="0.05" value="0.5">
+        </label>
+        <button id="sqRun" class="primary">Simulate</button>
+      </div>
+      <div class="charts single">
+        <figure><canvas id="cSqrt"></canvas><figcaption>Standard deviation of X̄<sub>n</sub> over 2000 repetitions (log–log), for independent N(0, 1) data, equicorrelated data (common shock: every pair has correlation ρ) and AR(1) data with coefficient ρ. Dashed: σ/√n, and the theoretical curves.</figcaption></figure>
+      </div>
+    </section>
+
+    <h2 class="part">Part 2 — Conditional probability, Bayes' theorem and statistical inference</h2>
+
+    <!-- ================================================================ -->
+    <section id="cond">
+      <h2>6. Conditional probability</h2>
+      <div class="math">$$P(A\mid B) = \frac{P(A\cap B)}{P(B)}, \qquad P(B)>0 .$$</div>
+      <p>
+        Conditioning on B means <strong>restricting the sample space to B</strong> and renormalizing: of all the outcomes in
+        which B happens, which fraction also has A? From the definition follow the two rules that Bayes' theorem combines:
+      </p>
+      <div class="two">
+        <div class="box"><h4>Multiplication rule</h4><div class="math">$$P(A\cap B) = P(A\mid B)\,P(B) = P(B\mid A)\,P(A)$$</div></div>
+        <div class="box"><h4>Law of total probability</h4><div class="math">$$P(B) = \sum_i P(B\mid A_i)\,P(A_i)\quad\text{for a partition } A_1, A_2,\dots$$</div></div>
+      </div>
+      <ul>
+        <li><strong>In probability theory</strong> conditioning is how information is incorporated: the conditional distribution of a random variable given another, conditional expectation E[X | Y], Markov chains (the future given the present), independence as P(A | B) = P(A).</li>
+        <li><strong>In statistics</strong> the central object is the model p(x | θ): the probability of the data <em>given</em> the parameter. Read as a function of θ with x fixed, it is the <strong>likelihood</strong> L(θ; x) = p(x | θ). The likelihood is <em>not</em> a probability distribution over θ (it need not integrate to 1). Frequentist inference uses it directly (maximum likelihood, likelihood-ratio tests). Bayesian inference turns it into a probability over θ with Bayes' theorem, at the price of a prior.</li>
+        <li><strong>P(A | B) ≠ P(B | A).</strong> Confusing them (the “prosecutor's fallacy”) is the most common error in reasoning with probabilities: the probability of the evidence given innocence is not the probability of innocence given the evidence.</li>
+      </ul>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="bayes">
+      <h2>7. Bayes' theorem and its three components</h2>
+      <div class="math result">$$\underbrace{P(H\mid D)}_{\text{posterior}} = \frac{\overbrace{P(D\mid H)}^{\text{likelihood}}\;\overbrace{P(H)}^{\text{prior}}}{\underbrace{P(D)}_{\text{evidence}}} = \frac{P(D\mid H)\,P(H)}{\sum_k P(D\mid H_k)\,P(H_k)}$$</div>
+      <p>For a continuous parameter θ with prior density π(θ) and data x:</p>
+      <div class="math result">$$\pi(\theta\mid x) = \frac{p(x\mid\theta)\,\pi(\theta)}{\int p(x\mid\theta')\,\pi(\theta')\,d\theta'} \;\propto\; L(\theta;x)\,\pi(\theta) \qquad \text{posterior} \propto \text{likelihood} \times \text{prior}.$$</div>
+      <div class="three">
+        <div class="box"><h4>Prior π(θ)</h4><p>What is believed about θ <em>before</em> seeing the data: from earlier studies, expert knowledge, physical constraints, or deliberately vague (“non-informative”) to let the data speak.</p></div>
+        <div class="box"><h4>Likelihood p(x | θ)</h4><p>How probable the observed data are under each value of θ. It is where the data enter, and it is the same object used by maximum likelihood. It says which values of θ <em>explain</em> the data well.</p></div>
+        <div class="box"><h4>Posterior π(θ | x)</h4><p>What is believed <em>after</em> the data: the prior reweighted by the likelihood and renormalized. All conclusions (point estimates, credible intervals, probabilities of hypotheses, predictions) come from it.</p></div>
+      </div>
+      <p><strong>Updating is sequential.</strong> Today's posterior is tomorrow's prior: with independent data x<sub>1</sub>, x<sub>2</sub>,</p>
+      <div class="math">$$\pi(\theta\mid x_1,x_2) \propto p(x_2\mid\theta)\,\underbrace{p(x_1\mid\theta)\,\pi(\theta)}_{\propto\,\pi(\theta\mid x_1)},$$</div>
+      <p>and processing the data all at once or one at a time gives the same result. This is why Bayesian inference is the natural framework for learning: a coherent rule for revising beliefs as evidence arrives. Its odds form is the cleanest way to see the two ingredients:</p>
+      <div class="math">$$\underbrace{\frac{P(H_1\mid D)}{P(H_0\mid D)}}_{\text{posterior odds}} = \underbrace{\frac{P(D\mid H_1)}{P(D\mid H_0)}}_{\text{likelihood ratio (Bayes factor)}} \times \underbrace{\frac{P(H_1)}{P(H_0)}}_{\text{prior odds}} .$$</div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="ids">
+      <h2>8. Example: how much should we trust an intrusion alarm?</h2>
+      <p>
+        An intrusion detection system (IDS) inspects network sessions. H = “the session is an attack”. The vendor reports a
+        <em>detection rate</em> (sensitivity) P(alarm | attack) and a <em>false-positive rate</em> P(alarm | normal). The
+        <em>prior</em> is the base rate of attacks. What is the probability that a session is really an attack, given that
+        the alarm went off?
+      </p>
+      <div class="controls">
+        <label>base rate P(attack)
+          <input id="idsP" type="number" min="0.00001" max="0.5" step="0.0001" value="0.001">
+        </label>
+        <label>detection rate P(alarm | attack)
+          <input id="idsS" type="number" min="0.01" max="1" step="0.01" value="0.99">
+        </label>
+        <label>false-positive rate P(alarm | normal)
+          <input id="idsF" type="number" min="0.0001" max="0.5" step="0.001" value="0.01">
+        </label>
+        <label>independent alarms observed
+          <input id="idsK" type="number" min="1" max="5" value="1">
+        </label>
+      </div>
+      <div id="idsOut" class="ids"></div>
+      <div class="charts single">
+        <figure><canvas id="cIds"></canvas><figcaption><b>Sequential updating.</b> Posterior probability of attack after 0, 1, 2, … independent alarms (each posterior becomes the next prior), for the chosen base rate and for base rates ten times smaller and larger.</figcaption></figure>
+      </div>
+      <p class="muted">
+        This is the <strong>base-rate fallacy</strong>: a 99%-accurate detector is not 99% right when it raises an alarm,
+        because normal traffic is so much more frequent than attacks that its 1% of false positives outnumbers the true ones.
+        The likelihood ratio 0.99/0.01 = 99 multiplies the prior odds of about 1:1000, giving posterior odds of about 1:10.
+        The same arithmetic applies to medical screening, spam filters, fraud detection and forensic evidence.
+      </p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="beta">
+      <h2>9. Example: estimating a success rate (Beta–Binomial model)</h2>
+      <p>
+        θ is the probability that a phishing e-mail is clicked (or, as in Homeworks 3–4, that a penetration attempt
+        succeeds). We observe k successes in n independent trials. The likelihood is binomial, and a Beta(a, b) prior is
+        <strong>conjugate</strong>: the posterior is again a Beta, with the data simply added to the prior's pseudo-counts.
+      </p>
+      <div class="math result">$$\underbrace{\theta^{k}(1-\theta)^{n-k}}_{\text{likelihood}} \times \underbrace{\theta^{a-1}(1-\theta)^{b-1}}_{\text{Beta}(a,b)\ \text{prior}} \;\propto\; \underbrace{\theta^{a+k-1}(1-\theta)^{b+n-k-1}}_{\text{Beta}(a+k,\ b+n-k)\ \text{posterior}},\qquad E[\theta\mid x] = \frac{a+k}{a+b+n}.$$</div>
+      <p class="muted">The posterior mean is a weighted average of the prior mean a/(a + b) and the observed frequency k/n, with weights a + b and n: the prior counts as a + b “virtual” observations.</p>
+      <div class="controls">
+        <label>prior
+          <select id="prior">
+            <option value="1,1" selected>Uniform Beta(1, 1): no preference</option>
+            <option value="0.5,0.5">Jeffreys Beta(½, ½): non-informative</option>
+            <option value="2,20">Sceptical Beta(2, 20): “rates around 10%”</option>
+            <option value="20,5">Confident Beta(20, 5): “rates around 80%”</option>
+          </select>
+        </label>
+        <label>true θ (for simulated data)
+          <input id="thetaT" type="number" min="0.01" max="0.99" step="0.01" value="0.3">
+        </label>
+        <label>observations n
+          <input id="betaN" type="range" min="0" max="500" value="10">
+        </label>
+        <span id="betaNL" class="mono"></span>
+        <button id="betaNew" class="primary">New data</button>
+      </div>
+      <div class="charts">
+        <figure><canvas id="cBeta"></canvas><figcaption><b>Prior, likelihood and posterior</b> for the current data (likelihood rescaled to integrate to 1). The posterior is a compromise between the two, pulled toward the data as n grows.</figcaption></figure>
+        <figure><canvas id="cPriors"></canvas><figcaption><b>Influence of the prior.</b> Posterior mean (lines) and 95% credible interval (bands) as the number of observations grows, for the four priors on the <em>same</em> data. They disagree when n is small and merge as n grows: the data wash out the prior.</figcaption></figure>
+      </div>
+      <div class="table-wrap"><table id="betaTable"></table></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="pros">
+      <h2>10. Applications, advantages and limitations</h2>
+      <div class="two">
+        <div class="box"><h4>Advantages</h4>
+          <ul>
+            <li><strong>Direct answers</strong>: “P(θ &gt; 0.5 | data) = 0.93”, or “the attack probability is 9%”. A 95% credible interval contains θ with probability 95% given the data, which is what people usually (wrongly) think a confidence interval means.</li>
+            <li><strong>Uses prior information</strong> in a transparent way, which is decisive with small samples or rare events (a new vulnerability, a new disease).</li>
+            <li><strong>Coherent sequential learning</strong>: data can be added as they arrive.</li>
+            <li><strong>Natural regularization</strong>: with few data the prior keeps estimates sensible (k = 0 successes in 3 trials does not give θ = 0). The MAP estimate with a Gaussian or Laplace prior is ridge or lasso regression.</li>
+            <li><strong>Uncertainty propagates</strong> to predictions and decisions (posterior predictive, expected loss).</li>
+          </ul></div>
+        <div class="box"><h4>Limitations</h4>
+          <ul>
+            <li><strong>The prior is a choice</strong>, and with little data it can dominate the conclusion (the “confident” prior above). Results should come with a <em>sensitivity analysis</em> over reasonable priors.</li>
+            <li><strong>“Non-informative” is not unique</strong>: uniform and Jeffreys priors give different answers for small n, and a uniform prior on θ is not uniform on log θ.</li>
+            <li><strong>Computation</strong>: outside conjugate models the evidence ∫p(x|θ)π(θ)dθ has no closed form; one needs MCMC, variational methods or numerical integration.</li>
+            <li><strong>The model can be wrong</strong>: Bayes' theorem updates correctly <em>within</em> the model; if the likelihood is misspecified (e.g. trials that are not independent), the posterior can be confidently wrong.</li>
+            <li><strong>Base rates must be right</strong>: in the IDS example the answer depends entirely on the prior P(attack), which is often poorly known.</li>
+          </ul></div>
+      </div>
+      <h3>The link between the two parts</h3>
+      <p>
+        As n grows, the posterior forgets the prior and concentrates around the true value: by the
+        <strong>Bernstein–von Mises theorem</strong>, under regularity conditions it becomes approximately
+        N(θ̂<sub>MLE</sub>, 1/(n I(θ))), a normal distribution centred at the maximum-likelihood estimate with standard
+        deviation proportional to 1/√n. This is a convergence-in-distribution result, the √n is the same as in the CLT, and
+        it explains why Bayesian and frequentist answers agree for large samples (see the merging bands in section 9). They
+        differ precisely when data are scarce, which is where the choice of the prior matters and must be justified.
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>Statistics Homework · HMWK 7 · <a href="../index.html">All homeworks</a></p>
+  </footer>
+
+  <script src="../hw5/katex/katex.min.js"></script>
+  <script src="../hw5/katex/contrib/auto-render.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
