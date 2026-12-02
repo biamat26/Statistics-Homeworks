@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HMWK 8 — Correlation and Regression | Statistics Homework</title>
+  <link rel="stylesheet" href="../hw5/katex/katex.min.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="hw8.css">
+</head>
+<body>
+  <header>
+    <p><a href="../index.html">← Back to all homeworks</a></p>
+    <span class="tag">HMWK 8</span>
+    <h1>Correlation and Linear Regression</h1>
+    <p class="subtitle">Covariance and correlation, the least-squares problem solved for a and b, the two regression lines and why r is the geometric mean of their slopes, and a proof that independence implies uncorrelation (but not the converse).</p>
+  </header>
+
+  <main>
+    <nav class="toc">
+      <a href="#corr">1. Correlation</a>
+      <a href="#ls">2. Least squares</a>
+      <a href="#two">3. Two regression lines</a>
+      <a href="#lab">4. On real data</a>
+      <a href="#link">5. Correlation ↔ regression</a>
+      <a href="#indep">6. Independence ⇒ uncorrelation</a>
+      <a href="#limits">7. Limits of r</a>
+    </nav>
+
+    <!-- ================================================================ -->
+    <section id="corr">
+      <h2>1. Covariance and correlation</h2>
+      <p>Given n pairs (x<sub>i</sub>, y<sub>i</sub>) with means x̄, ȳ, the <strong>covariance</strong> measures whether the two variables tend to be above (or below) their means <em>together</em>:</p>
+      <div class="math">$$s_{xy} = \frac{1}{n-1}\sum_{i=1}^{n}(x_i-\bar x)(y_i-\bar y), \qquad s_x^2 = \frac{1}{n-1}\sum_{i=1}^{n}(x_i-\bar x)^2, \qquad s_y^2 = \frac{1}{n-1}\sum_{i=1}^{n}(y_i-\bar y)^2 .$$</div>
+      <p>Each product (x<sub>i</sub> − x̄)(y<sub>i</sub> − ȳ) is positive in the top-right and bottom-left quadrants around (x̄, ȳ) and negative in the other two. The covariance depends on the units, so it is normalized by the standard deviations to give the <strong>Pearson correlation coefficient</strong>:</p>
+      <div class="math result">$$r = \frac{s_{xy}}{s_x\,s_y} = \frac{\sum (x_i-\bar x)(y_i-\bar y)}{\sqrt{\sum (x_i-\bar x)^2}\,\sqrt{\sum (y_i-\bar y)^2}}, \qquad \rho = \frac{\operatorname{Cov}(X,Y)}{\sigma_X\sigma_Y}\ \text{ for random variables}.$$</div>
+      <div class="two">
+        <div class="box"><h4>Properties</h4>
+          <ul>
+            <li>−1 ≤ r ≤ 1 (proof on the right).</li>
+            <li>|r| = 1 if and only if all points lie on a straight line (with slope of the sign of r).</li>
+            <li>Invariant under changes of scale and origin: r(a + bX, c + dY) = sign(bd)·r(X, Y). It has no units.</li>
+            <li>Symmetric: r(X, Y) = r(Y, X).</li>
+            <li>It measures only <em>linear</em> association: r = 0 means “no straight-line trend”, not “no relation”.</li>
+          </ul></div>
+        <div class="box"><h4>Why |r| ≤ 1 (Cauchy–Schwarz)</h4>
+          <p>Let u<sub>i</sub> = x<sub>i</sub> − x̄ and v<sub>i</sub> = y<sub>i</sub> − ȳ. For every real t,</p>
+          <div class="math">$$0 \le \sum_i (u_i - t v_i)^2 = \textstyle\sum u_i^2 - 2t\sum u_iv_i + t^2\sum v_i^2 .$$</div>
+          <p>A quadratic in t that is never negative has discriminant ≤ 0:</p>
+          <div class="math">$$\Bigl(\textstyle\sum u_iv_i\Bigr)^2 \le \sum u_i^2 \sum v_i^2 \;\Longrightarrow\; r^2 \le 1,$$</div>
+          <p>with equality iff u<sub>i</sub> = t v<sub>i</sub> for all i, i.e. the points are on a line.</p></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="ls">
+      <h2>2. The regression problem: finding a and b</h2>
+      <p>We look for the line ŷ = a + b x that best predicts y from x, in the sense of <strong>least squares</strong>: it minimizes the sum of squared vertical distances (residuals e<sub>i</sub> = y<sub>i</sub> − a − b x<sub>i</sub>):</p>
+      <div class="math">$$\min_{a,\,b}\; S(a,b) = \sum_{i=1}^{n} (y_i - a - b x_i)^2 .$$</div>
+      <p>S is a convex quadratic function of (a, b), so the minimum is where both partial derivatives vanish (the <em>normal equations</em>):</p>
+      <div class="math">$$\frac{\partial S}{\partial a} = -2\sum_i (y_i - a - b x_i) = 0, \qquad \frac{\partial S}{\partial b} = -2\sum_i x_i\,(y_i - a - b x_i) = 0 .$$</div>
+      <p>The first equation divided by n gives ȳ = a + b x̄: <strong>the line passes through the centroid (x̄, ȳ)</strong>, and</p>
+      <div class="math result">$$a = \bar y - b\,\bar x .$$</div>
+      <p>Substitute a in the second equation: Σ x<sub>i</sub>[(y<sub>i</sub> − ȳ) − b(x<sub>i</sub> − x̄)] = 0. Since Σ(y<sub>i</sub> − ȳ) = Σ(x<sub>i</sub> − x̄) = 0, x<sub>i</sub> can be replaced by x<sub>i</sub> − x̄:</p>
+      <div class="math">$$\sum_i (x_i-\bar x)(y_i-\bar y) = b\sum_i (x_i-\bar x)^2 ,$$</div>
+      <div class="math result">$$b = \frac{\sum (x_i-\bar x)(y_i-\bar y)}{\sum (x_i-\bar x)^2} = \frac{s_{xy}}{s_x^2} = \frac{n\sum x_iy_i - \sum x_i\sum y_i}{n\sum x_i^2 - (\sum x_i)^2}, \qquad a = \bar y - b\,\bar x .$$</div>
+      <p class="muted">
+        It is a minimum: the Hessian of S is 2·[[n, Σx<sub>i</sub>], [Σx<sub>i</sub>, Σx<sub>i</sub>²]], with positive trace and determinant
+        4(nΣx<sub>i</sub>² − (Σx<sub>i</sub>)²) = 4n·Σ(x<sub>i</sub> − x̄)² &gt; 0 as soon as the x<sub>i</sub> are not all equal. Two consequences of the
+        normal equations: the residuals sum to zero, and they are uncorrelated with x.
+      </p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="two">
+      <h2>3. The two regression lines and r as a geometric mean</h2>
+      <p>Regression is <em>not</em> symmetric. Predicting y from x minimizes vertical distances; predicting x from y minimizes horizontal distances, and gives a different line:</p>
+      <div class="two">
+        <div class="box"><h4>Regression of y on x</h4>
+          <div class="math">$$\hat y = a_{yx} + b_{yx}\,x,\qquad b_{yx} = \frac{s_{xy}}{s_x^2},\quad a_{yx} = \bar y - b_{yx}\bar x$$</div></div>
+        <div class="box"><h4>Regression of x on y</h4>
+          <div class="math">$$\hat x = a_{xy} + b_{xy}\,y,\qquad b_{xy} = \frac{s_{xy}}{s_y^2},\quad a_{xy} = \bar x - b_{xy}\bar y$$</div></div>
+      </div>
+      <p>Both lines go through (x̄, ȳ). Multiplying the two slopes:</p>
+      <div class="math result">$$b_{yx}\cdot b_{xy} = \frac{s_{xy}}{s_x^2}\cdot\frac{s_{xy}}{s_y^2} = \Bigl(\frac{s_{xy}}{s_x s_y}\Bigr)^2 = r^2 \quad\Longrightarrow\quad r = \operatorname{sign}(s_{xy})\,\sqrt{b_{yx}\,b_{xy}} .$$</div>
+      <p>
+        So |r| is the <strong>geometric mean of the two regression coefficients</strong>. The two slopes always have the same
+        sign (that of s<sub>xy</sub>), so the product is non-negative and the square root is real; r takes their common sign.
+      </p>
+      <ul>
+        <li>In the (x, y) plane the second line, written as y = (x − a<sub>xy</sub>)/b<sub>xy</sub>, has slope 1/b<sub>xy</sub>. The ratio of the two slopes is b<sub>yx</sub>·b<sub>xy</sub> = r² ≤ 1: the y-on-x line is always <em>flatter</em> than the x-on-y line.</li>
+        <li><strong>|r| = 1</strong>: the two lines coincide (perfect linear relation, both regressions agree).</li>
+        <li><strong>r = 0</strong>: y on x is horizontal (ŷ = ȳ) and x on y is vertical (x̂ = x̄): they are perpendicular, and knowing one variable does not help predict the other linearly.</li>
+        <li>The smaller |r|, the wider the “scissors” between the two lines.</li>
+      </ul>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="lab">
+      <h2>4. On a dataset</h2>
+      <div class="controls">
+        <label>Dataset
+          <select id="ds">
+            <option value="cars" selected>cars: speed (mph) vs stopping distance (ft), 50 cars, 1920s</option>
+            <option value="a1">Anscombe I</option>
+            <option value="a2">Anscombe II</option>
+            <option value="a3">Anscombe III</option>
+            <option value="a4">Anscombe IV</option>
+            <option value="norm">Simulated bivariate normal</option>
+            <option value="custom">Paste your own data</option>
+          </select>
+        </label>
+        <label class="sim">n
+          <input id="simN" type="number" min="5" max="5000" value="200">
+        </label>
+        <label class="sim">ρ
+          <input id="simR" type="number" min="-1" max="1" step="0.05" value="0.6">
+        </label>
+        <button class="sim primary" id="simGo">Generate</button>
+      </div>
+      <div class="controls custom">
+        <label class="wide">Pairs x, y (one per line)
+          <textarea id="csv" rows="5" spellcheck="false">1, 2.1
+2, 3.9
+3, 6.2
+4, 7.8
+5, 10.1
+6, 12.2</textarea>
+        </label>
+        <button id="csvGo" class="primary">Analyse</button>
+      </div>
+      <p id="dsInfo" class="muted"></p>
+      <div class="charts single">
+        <figure><canvas id="cScatter"></canvas><figcaption>Scatter plot with the regression line of y on x (blue), the regression line of x on y (orange) and the centroid (x̄, ȳ) where they cross. Dashed: the vertical residuals minimized by the y-on-x line.</figcaption></figure>
+      </div>
+      <div class="two">
+        <div>
+          <h4>Sums and statistics</h4>
+          <div class="table-wrap"><table id="sums"></table></div>
+        </div>
+        <div>
+          <h4>Regression lines and the check</h4>
+          <div class="table-wrap"><table id="lines"></table></div>
+          <div id="check" class="verdict"></div>
+        </div>
+      </div>
+      <div class="charts">
+        <figure><canvas id="cSSE"></canvas><figcaption><b>Least squares.</b> S(a, b) as a function of b, with a = ȳ − b x̄ chosen optimally for each b: a parabola whose minimum is at b = s<sub>xy</sub>/s<sub>x</sub>².</figcaption></figure>
+        <figure><canvas id="cRes"></canvas><figcaption><b>Residuals</b> e<sub>i</sub> = y<sub>i</sub> − ŷ<sub>i</sub> against x<sub>i</sub>. They sum to zero and are uncorrelated with x; a visible pattern (curve, funnel) means the straight line is not the right model.</figcaption></figure>
+      </div>
+      <div class="table-wrap"><table id="dataTable"></table></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="link">
+      <h2>5. How correlation and regression are related</h2>
+      <ul>
+        <li><strong>The slope is the correlation in standard units.</strong> Since b<sub>yx</sub> = r·s<sub>y</sub>/s<sub>x</sub>, the line can be written
+          <span class="im">$\dfrac{\hat y-\bar y}{s_y} = r\,\dfrac{x-\bar x}{s_x}$</span>: an x one standard deviation above its mean predicts a y only r standard deviations above its mean.</li>
+        <li><strong>Regression to the mean.</strong> Since |r| &lt; 1, predictions are always closer to the mean (in standard units) than the predictor. Galton found it for heights: tall parents have children who are tall, but less so. It is a statistical effect, not a causal force, and it happens in both directions — which is exactly why there are two different regression lines.</li>
+        <li><strong>r² is the share of variance explained.</strong> The total variation splits as</li>
+      </ul>
+      <div class="math">$$\underbrace{\sum (y_i-\bar y)^2}_{\text{total}} = \underbrace{\sum (\hat y_i-\bar y)^2}_{\text{explained by the line}} + \underbrace{\sum (y_i-\hat y_i)^2}_{\text{residual}}, \qquad R^2 = \frac{\text{explained}}{\text{total}} = r^2 .$$</div>
+      <ul>
+        <li><strong>The residual standard deviation</strong> is s<sub>y</sub>√(1 − r²): with r = 0.8 the prediction error is still 60% of the original spread of y.</li>
+        <li><strong>Same r, different questions.</strong> Correlation is symmetric and unit-free: it measures how strongly the points cluster around a line. Regression is directional and has units: it tells how much y changes per unit of x, and is used to predict.</li>
+      </ul>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="indep">
+      <h2>6. Independence implies uncorrelation</h2>
+      <div class="box theorem"><h4>Theorem</h4>
+        <p>If X and Y are independent and have finite expectations, then E[XY] = E[X]E[Y], hence Cov(X, Y) = 0 and (when the variances are positive and finite) ρ(X, Y) = 0.</p></div>
+      <h3>Proof</h3>
+      <p>Recall Cov(X, Y) = E[(X − μ<sub>X</sub>)(Y − μ<sub>Y</sub>)] = E[XY] − E[X]E[Y], so it is enough to show that E[XY] factorizes.</p>
+      <p><strong>Discrete case.</strong> Independence means p(x, y) = p<sub>X</sub>(x) p<sub>Y</sub>(y) for all x, y, so the double sum splits:</p>
+      <div class="math">$$E[XY] = \sum_x\sum_y x\,y\;p(x,y) = \sum_x\sum_y x\,p_X(x)\;y\,p_Y(y) = \Bigl(\sum_x x\,p_X(x)\Bigr)\Bigl(\sum_y y\,p_Y(y)\Bigr) = E[X]\,E[Y].$$</div>
+      <p><strong>Continuous case.</strong> Independence means f(x, y) = f<sub>X</sub>(x) f<sub>Y</sub>(y); by Fubini's theorem (allowed because E|X|, E|Y| &lt; ∞ make the integral absolutely convergent):</p>
+      <div class="math">$$E[XY] = \iint x\,y\,f_X(x)f_Y(y)\,dx\,dy = \int x\,f_X(x)\,dx\int y\,f_Y(y)\,dy = E[X]\,E[Y].$$</div>
+      <p>Therefore Cov(X, Y) = E[XY] − E[X]E[Y] = 0 and ρ = 0. ∎ <span class="muted">(The same argument shows E[g(X)h(Y)] = E[g(X)]E[h(Y)] for any functions g, h: independence kills <em>every</em> kind of relation, not only the linear one.)</span></p>
+
+      <h3>The converse is false</h3>
+      <p>Take X symmetric around 0 with E[X³] = 0, e.g. X ~ Uniform(−1, 1), and Y = X². Y is completely determined by X, yet</p>
+      <div class="math">$$\operatorname{Cov}(X, X^2) = E[X^3] - E[X]\,E[X^2] = 0 - 0\cdot\tfrac13 = 0 .$$</div>
+      <p>The relation is perfectly deterministic but not linear, so r cannot see it. The only common situation where the converse holds is the <strong>bivariate normal</strong>: for jointly Gaussian X and Y, ρ = 0 ⇔ independence, because the joint density factorizes exactly when ρ = 0.</p>
+      <div class="controls">
+        <label>n points
+          <input id="iN" type="number" min="20" max="20000" value="500">
+        </label>
+        <button id="iRun" class="primary">Simulate</button>
+      </div>
+      <div class="charts three">
+        <figure><canvas id="cInd"></canvas><figcaption><b>Independent</b> X, Y ~ Uniform(−1, 1).</figcaption></figure>
+        <figure><canvas id="cSq"></canvas><figcaption><b>Y = X²</b>: dependent, but uncorrelated.</figcaption></figure>
+        <figure><canvas id="cCirc"></canvas><figcaption><b>Points on a circle</b>: dependent, but uncorrelated.</figcaption></figure>
+      </div>
+      <div class="table-wrap"><table id="indTable"></table></div>
+      <div class="charts single">
+        <figure><canvas id="cRdist"></canvas><figcaption><b>Sampling distribution of r</b> over 2000 samples of n independent pairs: r is never exactly 0 in a finite sample, but it is centred at 0 with standard deviation ≈ 1/√n (red curve: N(0, 1/n)).</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="limits">
+      <h2>7. What r cannot tell</h2>
+      <ul>
+        <li><strong>Anscombe's quartet.</strong> The four datasets in section 4 have the same means, variances, correlation (r ≈ 0.816) and regression line (ŷ ≈ 3 + 0.5x), yet one is linear with noise, one is a perfect curve, one is a line spoiled by an outlier, and one has no relation at all except a single extreme point. Always plot the data.</li>
+        <li><strong>Outliers.</strong> A single point can create or destroy a correlation (Anscombe III and IV).</li>
+        <li><strong>Non-linearity.</strong> r ≈ 0 does not mean independence (section 6); a strong curved relation can have a small r.</li>
+        <li><strong>Correlation is not causation.</strong> As with the χ² test of Homework 6, a correlation can come from a common cause, from reverse causation or from selection. The regression slope describes how y changes <em>with</em> x in the data, not what would happen if we <em>changed</em> x.</li>
+        <li><strong>Sampling variability.</strong> With small n large correlations appear by chance (sd of r ≈ 1/√n under independence): r should come with a test or a confidence interval.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Statistics Homework · HMWK 8 · <a href="../index.html">All homeworks</a></p>
+  </footer>
+
+  <script src="../hw5/katex/katex.min.js"></script>
+  <script src="../hw5/katex/contrib/auto-render.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
