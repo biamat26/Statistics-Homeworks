@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HMWK 9 — Poisson Process · Quadratic Regression | Statistics Homework</title>
+  <link rel="stylesheet" href="../hw5/katex/katex.min.css">
+  <link rel="stylesheet" href="../style.css">
+  <link rel="stylesheet" href="hw9.css">
+</head>
+<body>
+  <header>
+    <p><a href="../index.html">← Back to all homeworks</a></p>
+    <span class="tag">HMWK 9</span>
+    <h1>Poisson Process · Quadratic Regression and R²</h1>
+    <p class="subtitle">Exercise 1: simulate a Poisson process of rate λ, compare the empirical distributions of the interarrival and arrival times with the exponential and Gamma laws, and prove them. Exercise 2: fit a parabola by least squares and study the coefficient of determination, and when it equals the squared Pearson correlation.</p>
+  </header>
+
+  <main>
+    <nav class="toc">
+      <a href="#pp">1. The Poisson process</a>
+      <a href="#sim">2. How to simulate it</a>
+      <a href="#plab">3. Simulation</a>
+      <a href="#proofs">4. Proofs</a>
+      <a href="#more">5. Further properties</a>
+      <a href="#qls">6. Least-squares parabola</a>
+      <a href="#qlab">7. On a dataset</a>
+      <a href="#r2">8. R² and Pearson's r</a>
+      <a href="#curv">9. When do they coincide?</a>
+      <a href="#qwarn">10. Pitfalls</a>
+    </nav>
+
+    <h2 class="part">Exercise 1 — The Poisson process</h2>
+
+    <!-- ================================================================ -->
+    <section id="pp">
+      <h2>1. What a Poisson process is</h2>
+      <p>A Poisson process models events that occur one at a time, at random instants, with no memory: requests reaching a server, packets at a router, alerts in an IDS, login attempts, radioactive decays. It is described by a <strong>counting process</strong> {N(t), t ≥ 0}, where N(t) is the number of events in [0, t], together with the <strong>arrival times</strong> S<sub>1</sub> &lt; S<sub>2</sub> &lt; … and the <strong>interarrival times</strong> T<sub>n</sub> = S<sub>n</sub> − S<sub>n−1</sub> (with S<sub>0</sub> = 0).</p>
+      <div class="charts single">
+        <figure><canvas id="cScheme"></canvas><figcaption>One realization: the arrival times S<sub>n</sub> on the time axis (ticks), the gaps T<sub>n</sub> between them, and the counting function N(t), a step function that jumps by 1 at each arrival.</figcaption></figure>
+      </div>
+      <p>The process with <strong>rate (intensity) λ &gt; 0</strong> can be defined in three equivalent ways:</p>
+      <div class="three">
+        <div class="box"><h4>(A) Infinitesimal</h4>
+          <ul>
+            <li>N(0) = 0;</li>
+            <li>independent increments: counts in disjoint intervals are independent;</li>
+            <li>stationary increments: the law of N(t + s) − N(s) depends only on t;</li>
+            <li><span class="im">$P(N(h)=1)=\lambda h+o(h)$</span>, <span class="im">$P(N(h)\ge 2)=o(h)$</span>.</li>
+          </ul></div>
+        <div class="box"><h4>(B) Counts</h4>
+          <ul>
+            <li>N(0) = 0 and independent increments;</li>
+            <li>for all s, t ≥ 0:</li>
+          </ul>
+          <div class="math">$$N(t+s)-N(s)\sim \text{Poisson}(\lambda t)$$</div></div>
+        <div class="box"><h4>(C) Interarrivals</h4>
+          <ul>
+            <li>T<sub>1</sub>, T<sub>2</sub>, … are i.i.d. Exp(λ);</li>
+            <li>S<sub>n</sub> = T<sub>1</sub> + … + T<sub>n</sub>;</li>
+            <li>N(t) = max{n : S<sub>n</sub> ≤ t}.</li>
+          </ul></div>
+      </div>
+      <p>From these definitions we obtain the distributions this homework asks about (proved in section 4):</p>
+      <div class="math result">$$T_n \overset{\text{i.i.d.}}{\sim} \text{Exp}(\lambda):\quad f_T(t)=\lambda e^{-\lambda t},\quad E[T]=\tfrac1\lambda,\quad \operatorname{Var}T=\tfrac1{\lambda^2}$$</div>
+      <div class="math result">$$S_n\sim\text{Gamma}(n,\lambda):\quad f_{S_n}(t)=\frac{\lambda^n t^{\,n-1}}{(n-1)!}e^{-\lambda t},\quad E[S_n]=\tfrac n\lambda,\ \operatorname{Var}S_n=\tfrac n{\lambda^2}.$$</div>
+      <p>The Gamma(n, λ) law with integer n is also called the <strong>Erlang</strong> distribution (Erlang introduced it in 1909 to model telephone calls). λ is the mean number of events per unit time, 1/λ the mean waiting time between them.</p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="sim">
+      <h2>2. Three ways to simulate it</h2>
+      <p>Each definition gives a simulation algorithm. They produce the same process, which is itself a check of the equivalence.</p>
+      <div class="three">
+        <div class="box"><h4>(C) Exponential gaps</h4>
+          <p>Draw U ~ U(0, 1) and use the <em>inverse transform</em>: since F(t) = 1 − e<sup>−λt</sup>, solving U = F(T) gives</p>
+          <div class="math">$$T = -\frac{\ln(1-U)}{\lambda}\ \overset{d}{=}\ -\frac{\ln U}{\lambda}.$$</div>
+          <p>Add gaps until the time horizon is passed. Exact, and the cost is proportional to the number of events.</p></div>
+        <div class="box"><h4>(A) Bernoulli slots</h4>
+          <p>Cut time into small slots of length Δt and put an event in each slot independently with probability p = λΔt. The count in [0, t] is Binomial(t/Δt, λΔt), which tends to Poisson(λt) as Δt → 0, and the gaps are Δt × Geometric(p), which tend to Exp(λ).</p>
+          <p>Approximate: the bias is visible when p is not small.</p></div>
+        <div class="box"><h4>(B) Count, then uniform times</h4>
+          <p>Draw the total number of events N ~ Poisson(λH) on [0, H], then place them at N i.i.d. U(0, H) points and sort them.</p>
+          <p>Exact, by the order-statistics property proved in section 5.</p></div>
+      </div>
+      <pre><code><span class="c">// Algorithm (C): arrival times in [0, H]</span>
+t = 0; arrivals = []
+<span class="k">while</span> true:
+    t += -ln(random()) / λ          <span class="c">// next Exp(λ) gap</span>
+    <span class="k">if</span> t > H: <span class="k">break</span>
+    arrivals.push(t)
+N(T) = number of arrivals ≤ T</code></pre>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="plab">
+      <h2>3. Simulation: empirical vs theoretical distributions</h2>
+      <div class="controls">
+        <label>Rate λ
+          <input id="lam" type="number" min="0.1" max="20" step="0.1" value="2">
+        </label>
+        <label>Horizon T
+          <input id="hor" type="number" min="0.5" max="50" step="0.5" value="5">
+        </label>
+        <label>Paths R
+          <input id="reps" type="number" min="50" max="20000" step="50" value="3000">
+        </label>
+        <label>Arrival index k
+          <input id="kIdx" type="number" min="1" max="50" value="3">
+        </label>
+        <label>Method
+          <select id="meth">
+            <option value="exp" selected>(C) Exponential gaps</option>
+            <option value="bern">(A) Bernoulli slots</option>
+            <option value="unif">(B) Poisson count + uniforms</option>
+          </select>
+        </label>
+        <label class="bern">p = λΔt
+          <input id="pSlot" type="number" min="0.001" max="0.5" step="0.01" value="0.05">
+        </label>
+        <button id="pRun" class="primary">Simulate</button>
+      </div>
+      <p id="pInfo" class="muted"></p>
+      <div class="charts single">
+        <figure><canvas id="cPaths"></canvas><figcaption><b>Sample paths</b> of N(t) for 8 of the R simulated processes, with the mean E[N(t)] = λt (dashed) and the band λt ± 2√(λt).</figcaption></figure>
+      </div>
+
+      <h3>Interarrival times T<sub>1</sub>, …, T<sub>k</sub></h3>
+      <div class="charts">
+        <figure><canvas id="cInter"></canvas><figcaption><b>Histogram</b> (density scale) of all interarrival times T<sub>1</sub>, …, T<sub>k</sub> of every path, with the Exp(λ) density λe<sup>−λt</sup> (red).</figcaption></figure>
+        <figure><canvas id="cInterCdf"></canvas><figcaption><b>Empirical CDF</b> (blue) vs F(t) = 1 − e<sup>−λt</sup> (red, dashed). The Kolmogorov–Smirnov statistic D is the largest vertical gap.</figcaption></figure>
+      </div>
+
+      <h3>Arrival time S<sub>k</sub></h3>
+      <div class="charts">
+        <figure><canvas id="cArr"></canvas><figcaption><b>Histogram</b> of the k-th arrival time S<sub>k</sub> over the R paths, with the Gamma(k, λ) density (red). The dotted curves are Gamma(j, λ) for the other j ≤ 5, the laws of S<sub>1</sub>, S<sub>2</sub>, …</figcaption></figure>
+        <figure><canvas id="cArrCdf"></canvas><figcaption><b>Empirical CDF</b> of S<sub>k</sub> vs the Erlang CDF <span class="im">$1-\sum_{j=0}^{k-1}e^{-\lambda t}(\lambda t)^j/j!$</span>.</figcaption></figure>
+      </div>
+
+      <h3>Counts and positions</h3>
+      <div class="charts">
+        <figure><canvas id="cCount"></canvas><figcaption><b>Distribution of N(T)</b>: empirical frequencies (bars) vs the Poisson(λT) probabilities (red dots).</figcaption></figure>
+        <figure><canvas id="cPos"></canvas><figcaption><b>Where the arrivals fall</b> in [0, T]: histogram of all arrival times, divided by R. It is flat at height λ (red): events are equally likely at any instant, which is why, given N(T) = n, the arrival times are uniform order statistics.</figcaption></figure>
+      </div>
+      <div class="charts">
+        <figure><canvas id="cMemo"></canvas><figcaption><b>Memorylessness.</b> Empirical survival functions P(T &gt; s + t | T &gt; s) of the first gap, for three ages s. They coincide with each other and with e<sup>−λt</sup> (red): having already waited s does not change the remaining wait.</figcaption></figure>
+        <figure><canvas id="cQQ"></canvas><figcaption><b>Q–Q plot</b> of λ·T (all interarrival times, rescaled) against Exp(1) quantiles. Points on the diagonal mean the shapes agree, including the tail.</figcaption></figure>
+      </div>
+
+      <div class="table-wrap"><table id="pTable"></table></div>
+      <div id="pCards" class="info-grid"></div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="proofs">
+      <h2>4. Proofs of the theoretical results</h2>
+      <p>We start from definition (A) and derive (B), then (C) and the Gamma law. Notation: <span class="im">$P_n(t)=P(N(t)=n)$</span>.</p>
+
+      <div class="box theorem"><h4>Theorem 1 — N(t) ~ Poisson(λt)</h4>
+        <p><strong>Step 1 (n = 0).</strong> By independent and stationary increments, no event in [0, t + h] means no event in [0, t] and none in (t, t + h]:</p>
+        <div class="math">$$P_0(t+h)=P_0(t)\,P_0(h)=P_0(t)\bigl(1-\lambda h+o(h)\bigr)\;\Longrightarrow\;\frac{P_0(t+h)-P_0(t)}{h}=-\lambda P_0(t)+\frac{o(h)}{h}.$$</div>
+        <p>Letting h → 0 gives P<sub>0</sub>′(t) = −λP<sub>0</sub>(t) with P<sub>0</sub>(0) = 1, so <span class="im">$P_0(t)=e^{-\lambda t}$</span>.</p>
+        <p><strong>Step 2 (n ≥ 1).</strong> To have n events in [0, t + h], either there were n in [0, t] and 0 in (t, t + h], or n − 1 and then 1, or n − j and j ≥ 2 (probability o(h)):</p>
+        <div class="math">$$P_n(t+h)=P_n(t)(1-\lambda h)+P_{n-1}(t)\,\lambda h+o(h)\;\Longrightarrow\;P_n'(t)=-\lambda P_n(t)+\lambda P_{n-1}(t).$$</div>
+        <p>Multiply by e<sup>λt</sup>: <span class="im">$\frac{d}{dt}\bigl[e^{\lambda t}P_n(t)\bigr]=\lambda e^{\lambda t}P_{n-1}(t)$</span>. If <span class="im">$P_{n-1}(t)=e^{-\lambda t}(\lambda t)^{n-1}/(n-1)!$</span> (induction hypothesis), the right side is <span class="im">$\lambda^n t^{n-1}/(n-1)!$</span>, and integrating with P<sub>n</sub>(0) = 0:</p>
+        <div class="math result">$$P(N(t)=n)=e^{-\lambda t}\,\frac{(\lambda t)^n}{n!},\qquad n=0,1,2,\dots \qquad E[N(t)]=\operatorname{Var}N(t)=\lambda t.$$</div>
+        <p class="muted">Alternative proof (binomial limit): split [0, t] into m slots of length t/m. For large m each slot has one event with probability λt/m and the slots are independent, so N(t) ≈ Binomial(m, λt/m). Then</p>
+        <div class="math">$$\begin{aligned}\binom{m}{n}\bigl(\tfrac{\lambda t}{m}\bigr)^n\bigl(1-\tfrac{\lambda t}{m}\bigr)^{m-n}&=\frac{(\lambda t)^n}{n!}\cdot\frac{m(m-1)\cdots(m-n+1)}{m^n}\cdot\bigl(1-\tfrac{\lambda t}{m}\bigr)^{m}\bigl(1-\tfrac{\lambda t}{m}\bigr)^{-n}\\ &\xrightarrow{m\to\infty}\frac{(\lambda t)^n}{n!}\cdot 1\cdot e^{-\lambda t}\cdot 1\end{aligned}$$</div>
+        <p class="muted">This is method (A) of section 2.</p>
+      </div>
+
+      <div class="box theorem"><h4>Theorem 2 — the interarrival times are i.i.d. Exp(λ)</h4>
+        <p><strong>T<sub>1</sub>.</strong> The first event comes after t if and only if there is no event in [0, t]:</p>
+        <div class="math">$$P(T_1>t)=P(N(t)=0)=e^{-\lambda t}\;\Longrightarrow\;F_{T_1}(t)=1-e^{-\lambda t},\quad f_{T_1}(t)=\lambda e^{-\lambda t}.$$</div>
+        <p><strong>T<sub>2</sub> given T<sub>1</sub>.</strong> Conditionally on T<sub>1</sub> = s, the event {T<sub>2</sub> &gt; t} is {no event in (s, s + t]}. That interval is disjoint from [0, s], so by independent increments the conditioning does not matter, and by stationary increments its probability is that of [0, t]:</p>
+        <div class="math">$$P(T_2>t\mid T_1=s)=P\bigl(N(s+t)-N(s)=0\mid T_1=s\bigr)=P(N(t)=0)=e^{-\lambda t}.$$</div>
+        <p>The result does not depend on s, so T<sub>2</sub> is independent of T<sub>1</sub> and has the same Exp(λ) law. The same argument, conditioning on T<sub>1</sub>, …, T<sub>n−1</sub>, works for every T<sub>n</sub>. <span class="muted">(Rigorously it uses the <em>strong</em> Markov property, since s is a random time; for the Poisson process it holds because the past up to S<sub>n−1</sub> depends only on the process before that time.)</span></p>
+        <div class="math result">$$T_1,T_2,\dots\ \text{i.i.d.}\sim\text{Exp}(\lambda),\qquad E[T]=\int_0^\infty t\,\lambda e^{-\lambda t}dt=\frac1\lambda,\qquad E[T^2]=\frac2{\lambda^2},\qquad \operatorname{Var}T=\frac1{\lambda^2}.$$</div>
+        <p><strong>Memorylessness.</strong> <span class="im">$P(T>s+t\mid T>s)=\frac{e^{-\lambda(s+t)}}{e^{-\lambda s}}=e^{-\lambda t}=P(T>t)$</span>. The exponential is the only continuous distribution with this property: if G(t) = P(T &gt; t) satisfies G(s + t) = G(s)G(t) and is monotone, then G(t) = G(1)<sup>t</sup> = e<sup>−λt</sup> with λ = −ln G(1).</p>
+      </div>
+
+      <div class="box theorem"><h4>Theorem 3 — the arrival times are Gamma(n, λ)</h4>
+        <p><strong>Proof 1 (through the counts).</strong> The n-th event has happened by time t if and only if at least n events occurred in [0, t]:</p>
+        <div class="math">$$\{S_n\le t\}=\{N(t)\ge n\}\;\Longrightarrow\;F_{S_n}(t)=1-\sum_{j=0}^{n-1}e^{-\lambda t}\frac{(\lambda t)^j}{j!}.$$</div>
+        <p>Differentiate term by term: the sum telescopes and only the last term survives.</p>
+        <div class="math">$$f_{S_n}(t)=\sum_{j=0}^{n-1}\lambda e^{-\lambda t}\frac{(\lambda t)^j}{j!}-\sum_{j=1}^{n-1}\lambda e^{-\lambda t}\frac{(\lambda t)^{j-1}}{(j-1)!}=\lambda e^{-\lambda t}\frac{(\lambda t)^{n-1}}{(n-1)!}.$$</div>
+        <p><strong>Proof 2 (sum of exponentials, by induction).</strong> S<sub>1</sub> = T<sub>1</sub> ~ Exp(λ) = Gamma(1, λ). If S<sub>n</sub> ~ Gamma(n, λ), then S<sub>n+1</sub> = S<sub>n</sub> + T<sub>n+1</sub> with independent terms, and its density is the convolution</p>
+        <div class="math">$$f_{S_{n+1}}(t)=\int_0^t\frac{\lambda^n s^{n-1}e^{-\lambda s}}{(n-1)!}\,\lambda e^{-\lambda(t-s)}\,ds=\frac{\lambda^{n+1}e^{-\lambda t}}{(n-1)!}\int_0^t s^{n-1}ds=\frac{\lambda^{n+1}t^{\,n}}{n!}e^{-\lambda t}.$$</div>
+        <p class="muted">Proof 3 (moment generating functions): <span class="im">$M_T(u)=E[e^{uT}]=\frac{\lambda}{\lambda-u}$</span> for u &lt; λ, so <span class="im">$M_{S_n}(u)=\bigl(\frac{\lambda}{\lambda-u}\bigr)^n$</span>, which is the MGF of Gamma(n, λ).</p>
+        <div class="math result">$$S_n\sim\text{Gamma}(n,\lambda),\qquad E[S_n]=\frac n\lambda,\qquad \operatorname{Var}S_n=\frac n{\lambda^2}\quad(\text{sums of i.i.d. terms}).$$</div>
+        <p>For large n, by the CLT, S<sub>n</sub> is approximately N(n/λ, n/λ²): increase k in the simulation to see the Gamma histogram become symmetric.</p>
+      </div>
+
+      <div class="box theorem"><h4>Theorem 4 — the converse: exponential gaps give Poisson counts</h4>
+        <p>Start from (C). Since N(t) = n exactly when the n-th event has come and the (n+1)-th has not, {N(t) = n} = {S<sub>n</sub> ≤ t} \ {S<sub>n+1</sub> ≤ t}, so, using the Erlang CDF of Theorem 3 (Proofs 2 and 3 obtain the Gamma law from i.i.d. exponential gaps alone):</p>
+        <div class="math">$$P(N(t)=n)=F_{S_n}(t)-F_{S_{n+1}}(t)=\sum_{j=0}^{n}e^{-\lambda t}\frac{(\lambda t)^j}{j!}-\sum_{j=0}^{n-1}e^{-\lambda t}\frac{(\lambda t)^j}{j!}=e^{-\lambda t}\frac{(\lambda t)^n}{n!}.$$</div>
+        <p>Independence and stationarity of the increments follow from memorylessness: at any time s, the wait until the next event is again Exp(λ) and independent of the past, so the process restarts afresh. Hence (A) ⇔ (B) ⇔ (C), and the three simulation methods are equivalent.</p>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="more">
+      <h2>5. Further properties</h2>
+      <div class="two">
+        <div class="box"><h4>Given N(t) = n, the arrivals are uniform</h4>
+          <p>The joint density of (S<sub>1</sub>, …, S<sub>n</sub>) on 0 &lt; s<sub>1</sub> &lt; … &lt; s<sub>n</sub> &lt; t together with N(t) = n (no further event in (s<sub>n</sub>, t]) is</p>
+          <div class="math">$$\lambda e^{-\lambda s_1}\,\lambda e^{-\lambda(s_2-s_1)}\cdots\lambda e^{-\lambda(s_n-s_{n-1})}\cdot e^{-\lambda(t-s_n)}=\lambda^n e^{-\lambda t}.$$</div>
+          <p>Dividing by P(N(t) = n) = e<sup>−λt</sup>(λt)<sup>n</sup>/n!:</p>
+          <div class="math">$$f(s_1,\dots,s_n\mid N(t)=n)=\frac{n!}{t^n},\qquad 0\lt s_1\lt\dots\lt s_n\lt t,$$</div>
+          <p>a constant: the density of the order statistics of n i.i.d. U(0, t). This justifies method (B) and the flat histogram in section 3.</p></div>
+        <div class="box"><h4>The inspection (waiting-time) paradox</h4>
+          <p>Gaps have mean 1/λ, yet the gap that <em>contains</em> a fixed instant T is longer on average: long gaps are more likely to cover T. Its length is the age A (time since the last event, capped at T) plus the residual life R (time to the next event):</p>
+          <div class="math">$$R\sim\text{Exp}(\lambda),\qquad E[A]=\frac{1-e^{-\lambda T}}{\lambda},\qquad E[\text{covering gap}]=\frac{2-e^{-\lambda T}}{\lambda}\xrightarrow{T\to\infty}\frac2\lambda .$$</div>
+          <p>A passenger arriving at a random time at a bus stop with Poisson buses waits on average 1/λ, the full mean gap, not half of it. The cards in section 3 check this.</p></div>
+      </div>
+      <ul>
+        <li><strong>Superposition and thinning.</strong> Merging independent Poisson processes of rates λ<sub>1</sub>, λ<sub>2</sub> gives a Poisson process of rate λ<sub>1</sub> + λ<sub>2</sub>. Keeping each event independently with probability q gives a Poisson process of rate qλ. For example, if attacks arrive at rate λ and each is detected with probability q, detected attacks are Poisson(qλ).</li>
+        <li><strong>Dispersion test.</strong> For Poisson counts mean = variance. The ratio s²/x̄ over intervals (the <em>index of dispersion</em>) is a simple check of the Poisson hypothesis on real logs: values well above 1 indicate bursts, typical of real traffic and of DDoS attacks.</li>
+        <li><strong>Estimating λ.</strong> The maximum-likelihood estimate from n events observed in [0, T] is λ̂ = n/T, with standard error √(λ/T).</li>
+      </ul>
+    </section>
+
+    <h2 class="part">Exercise 2 — Regression with a parabola</h2>
+
+    <!-- ================================================================ -->
+    <section id="qls">
+      <h2>6. The least-squares parabola</h2>
+      <p>Instead of the line ŷ = a + bx of Homework 8 we fit</p>
+      <div class="math">$$\hat y = a + b\,x + c\,x^2,\qquad \min_{a,b,c}\;S(a,b,c)=\sum_{i=1}^n\bigl(y_i-a-bx_i-cx_i^2\bigr)^2 .$$</div>
+      <p>The model is curved in x but <strong>linear in the parameters</strong> a, b, c, so it is still a <em>linear</em> regression with two regressors (x and x²) and the solution is again given by linear equations. Setting the three partial derivatives to zero:</p>
+      <div class="math">$$\frac{\partial S}{\partial a}=-2\sum_i e_i=0,\qquad \frac{\partial S}{\partial b}=-2\sum_i x_i e_i=0,\qquad \frac{\partial S}{\partial c}=-2\sum_i x_i^2 e_i=0,\qquad e_i=y_i-a-bx_i-cx_i^2 ,$$</div>
+      <p>which gives the <strong>normal equations</strong>:</p>
+      <div class="math result">$$\begin{pmatrix} n & \sum x_i & \sum x_i^2\\ \sum x_i & \sum x_i^2 & \sum x_i^3\\ \sum x_i^2 & \sum x_i^3 & \sum x_i^4\end{pmatrix}\begin{pmatrix}a\\ b\\ c\end{pmatrix}=\begin{pmatrix}\sum y_i\\ \sum x_iy_i\\ \sum x_i^2y_i\end{pmatrix}.$$</div>
+      <p>In matrix form, with the design matrix X whose rows are (1, x<sub>i</sub>, x<sub>i</sub>²):</p>
+      <div class="math">$$X^\top X\,\beta = X^\top y\quad\Longrightarrow\quad \hat\beta=(X^\top X)^{-1}X^\top y ,$$</div>
+      <p>valid whenever X<sup>⊤</sup>X is invertible, i.e. there are at least 3 distinct x values. The Hessian of S is 2X<sup>⊤</sup>X, positive definite in that case, so the solution is the unique minimum. Geometrically ŷ = Xβ̂ is the <strong>orthogonal projection</strong> of y onto the space spanned by the columns 1, x, x², and the residual vector e is orthogonal to all three; that is what the normal equations say.</p>
+      <p class="muted">Numerical note: when the x values are far from 0, the columns x and x² are almost collinear and X<sup>⊤</sup>X is ill-conditioned. The page solves the system for the centred variable x − x̄ (which spans the same space and gives the same fitted values) and converts the coefficients back: if ŷ = α + β(x − m) + γ(x − m)², then c = γ, b = β − 2γm, a = α − βm + γm².</p>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="qlab">
+      <h2>7. On a dataset</h2>
+      <div class="controls">
+        <label>Dataset
+          <select id="qds">
+            <option value="cars" selected>cars: speed (mph) vs stopping distance (ft), 50 cars</option>
+            <option value="a2">Anscombe II (r = 0.816, but a perfect curve)</option>
+            <option value="sym">Symmetric: y = x² + noise, x ∈ [−3, 3]</option>
+            <option value="lin">Truly linear: y = 1 + 2x + noise</option>
+            <option value="sim">Simulated parabola (choose coefficients)</option>
+            <option value="custom">Paste your own data</option>
+          </select>
+        </label>
+        <label class="sim">n <input id="qn" type="number" min="5" max="5000" value="100"></label>
+        <label class="sim">a <input id="qa" type="number" step="0.1" value="2"></label>
+        <label class="sim">b <input id="qb" type="number" step="0.1" value="1"></label>
+        <label class="sim">c <input id="qc" type="number" step="0.05" value="0.3"></label>
+        <label class="sim">σ <input id="qs" type="number" min="0" step="0.1" value="2"></label>
+        <label class="sim">x from <input id="qx0" type="number" step="0.5" value="-5"></label>
+        <label class="sim">to <input id="qx1" type="number" step="0.5" value="5"></label>
+        <button id="qGo" class="primary">Generate / refit</button>
+      </div>
+      <div class="controls custom">
+        <label class="wide">Pairs x, y (one per line)
+          <textarea id="qcsv" rows="5" spellcheck="false">0, 1.2
+1, 1.9
+2, 4.1
+3, 8.8
+4, 15.9
+5, 24.7
+6, 36.5</textarea>
+        </label>
+      </div>
+      <p id="qInfo" class="muted"></p>
+      <div class="charts single">
+        <figure><canvas id="cQfit"></canvas><figcaption>Data with the least-squares line (orange, dashed) and the least-squares parabola (blue).</figcaption></figure>
+      </div>
+      <div class="two">
+        <div>
+          <h4>Power sums</h4>
+          <div class="table-wrap"><table id="qSums"></table></div>
+        </div>
+        <div>
+          <h4>Normal equations with these data</h4>
+          <div id="qNE" class="math"></div>
+          <div class="table-wrap"><table id="qCoef"></table></div>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="qR2"></table></div>
+      <div id="qVerdict" class="verdict"></div>
+      <div class="charts">
+        <figure><canvas id="cQresL"></canvas><figcaption><b>Residuals of the line</b> against x. A U or ∩ shape means curvature that the line cannot capture.</figcaption></figure>
+        <figure><canvas id="cQresP"></canvas><figcaption><b>Residuals of the parabola</b> against x. They are orthogonal to 1, x and x², so no quadratic pattern can remain.</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="r2">
+      <h2>8. The coefficient of determination</h2>
+      <p>Let SST = Σ(y<sub>i</sub> − ȳ)² be the total variability of y, SSE = Σ(y<sub>i</sub> − ŷ<sub>i</sub>)² the residual (unexplained) one and SSR = Σ(ŷ<sub>i</sub> − ȳ)² the variability of the fitted values. Then</p>
+      <div class="math result">$$R^2 = 1-\frac{\text{SSE}}{\text{SST}} = \frac{\text{SSR}}{\text{SST}}\in[0,1]:\ \text{the fraction of the variance of }y\text{ explained by the model}.$$</div>
+      <div class="box theorem"><h4>Theorem 5 — SST = SSR + SSE (requires an intercept)</h4>
+        <p>Write y<sub>i</sub> − ȳ = (ŷ<sub>i</sub> − ȳ) + e<sub>i</sub> and square:</p>
+        <div class="math">$$\text{SST}=\text{SSR}+\text{SSE}+2\sum_i(\hat y_i-\bar y)\,e_i .$$</div>
+        <p>The cross term vanishes: ŷ<sub>i</sub> − ȳ = (a − ȳ) + bx<sub>i</sub> + cx<sub>i</sub>² is a combination of 1, x<sub>i</sub>, x<sub>i</sub>², and the normal equations say Σe<sub>i</sub> = Σx<sub>i</sub>e<sub>i</sub> = Σx<sub>i</sub>²e<sub>i</sub> = 0. Hence SST = SSR + SSE and the two expressions of R² agree. Without the intercept Σe<sub>i</sub> ≠ 0 in general, the decomposition fails and 1 − SSE/SST can even be negative.</p>
+      </div>
+      <div class="box theorem"><h4>Theorem 6 — R² is always a squared correlation: R² = r(y, ŷ)²</h4>
+        <p>Since Σe<sub>i</sub> = 0, the mean of ŷ is ȳ; and Σ(ŷ<sub>i</sub> − ȳ)e<sub>i</sub> = 0 (as above). Then</p>
+        <div class="math">$$\sum_i(y_i-\bar y)(\hat y_i-\bar y)=\sum_i(\hat y_i-\bar y+e_i)(\hat y_i-\bar y)=\text{SSR},$$</div>
+        <div class="math">$$r(y,\hat y)^2=\frac{\text{SSR}^2}{\text{SST}\cdot\text{SSR}}=\frac{\text{SSR}}{\text{SST}}=R^2 .$$</div>
+        <p>So R is the <strong>multiple correlation coefficient</strong>: the correlation between the data and the best prediction. This holds for any least-squares model with an intercept, line or parabola.</p>
+      </div>
+      <div class="two">
+        <div class="box"><h4>Linear case: R² = r<sub>xy</sub>²</h4>
+          <p>For the line, ŷ = a + bx is a linear function of x, and correlation is invariant under such maps up to the sign: r(y, ŷ) = sign(b)·r(x, y) = |r(x, y)|. Hence</p>
+          <div class="math">$$R^2_{\text{lin}}=r_{xy}^2 .$$</div>
+          <p>Directly: SSE<sub>lin</sub> = Σ(y<sub>i</sub> − ȳ)² − b²Σ(x<sub>i</sub> − x̄)² = SST(1 − r²), because b²s<sub>x</sub>² = r²s<sub>y</sub>².</p></div>
+        <div class="box"><h4>Quadratic case: R² ≥ r<sub>xy</sub>²</h4>
+          <p>ŷ = a + bx + cx² is <em>not</em> a linear function of x, so r(y, ŷ) is no longer ±r(x, y). The parabola contains the line as the special case c = 0, so minimizing over a larger set cannot increase the error:</p>
+          <div class="math">$$\text{SSE}_{\text{quad}}\le\text{SSE}_{\text{lin}}\;\Longrightarrow\;R^2_{\text{quad}}\ge R^2_{\text{lin}}=r_{xy}^2 .$$</div>
+          <p>Pearson's r measures only the <em>linear</em> part of the relation; R²<sub>quad</sub> also counts the curvature. They can be very different: with y = x² and x symmetric around 0, r<sub>xy</sub> ≈ 0 while R²<sub>quad</sub> ≈ 1.</p></div>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="curv">
+      <h2>9. When does R²<sub>quad</sub> coincide with r²?</h2>
+      <p>To measure exactly how much x² adds, remove from y and from x² the part explained by the line (the Frisch–Waugh–Lovell idea). Let</p>
+      <ul>
+        <li>e<sub>i</sub> = residuals of the regression of y on (1, x): the line fit, with Σe<sub>i</sub>² = SSE<sub>lin</sub> = (1 − r²)SST;</li>
+        <li>u<sub>i</sub> = residuals of the regression of x² on (1, x): the part of x² that is not linear in x.</li>
+      </ul>
+      <div class="box theorem"><h4>Theorem 7 — the R² gain of the parabola</h4>
+        <p>For a fixed c, minimizing Σ(y<sub>i</sub> − cx<sub>i</sub>² − a − bx<sub>i</sub>)² over (a, b) is a line fit of y − cx² on x, whose residuals are (residual of y) − c·(residual of x²) = e<sub>i</sub> − cu<sub>i</sub>, because the residual is a linear operation. Therefore</p>
+        <div class="math">$$\text{SSE}_{\text{quad}}=\min_c\sum_i(e_i-cu_i)^2,\qquad \hat c=\frac{\sum e_iu_i}{\sum u_i^2},\qquad \text{SSE}_{\text{quad}}=\sum e_i^2-\frac{\bigl(\sum e_iu_i\bigr)^2}{\sum u_i^2}.$$</div>
+        <p>Divide by SST and write <span class="im">$r_{yx^2\cdot x}=\frac{\sum e_iu_i}{\sqrt{\sum e_i^2\sum u_i^2}}$</span>, the <strong>partial correlation</strong> between y and x² after removing the linear effect of x:</p>
+        <div class="math result">$$R^2_{\text{quad}}=r_{xy}^2+\bigl(1-r_{xy}^2\bigr)\,r_{yx^2\cdot x}^2 .$$</div>
+        <p>The second term is the share of the variance <em>left unexplained by the line</em> that the curvature explains. Therefore</p>
+        <div class="math result">$$R^2_{\text{quad}}=r_{xy}^2\iff \hat c=0\iff \sum_i e_iu_i=0\quad(\text{or } r_{xy}^2=1).$$</div>
+      </div>
+      <p>In words, they coincide exactly when the residuals of the straight line are uncorrelated with the non-linear part of x², which is when the best parabola is the line itself. Concretely:</p>
+      <ul>
+        <li><strong>Points exactly on a line</strong> (r = ±1): both R² equal 1.</li>
+        <li><strong>The true relation is linear.</strong> Then ĉ is 0 only on average: in a finite sample ĉ ≠ 0 and R²<sub>quad</sub> is slightly larger. If y = a + bx + ε with normal errors, the gain is pure noise: <span class="im">$F=\frac{(n-3)(R^2_{\text{quad}}-R^2_{\text{lin}})}{1-R^2_{\text{quad}}}\sim F(1,n-3)$</span>, with expected gain about (1 − r²)/(n − 2). The difference vanishes as n → ∞, so R²<sub>quad</sub> → ρ² in the limit.</li>
+        <li><strong>The data are curved</strong>: the line leaves a U-shaped residual pattern, which is correlated with u, and R²<sub>quad</sub> &gt; r² strictly.</li>
+        <li><strong>Orthogonal design.</strong> If the x values are symmetric around 0, then Σx<sub>i</sub>³ = Σx<sub>i</sub> = 0, x and x² are uncorrelated, u is just x² − mean(x²) and R²<sub>quad</sub> = r²(y, x) + r²(y, x²): the two contributions simply add up.</li>
+      </ul>
+      <p>The F statistic above is the standard test of H<sub>0</sub>: c = 0 (it equals the square of the t statistic of ĉ). The table in section 7 reports it, together with the <strong>adjusted R²</strong>, which penalizes the extra parameter:</p>
+      <div class="math">$$\bar R^2 = 1-(1-R^2)\,\frac{n-1}{n-p-1},\qquad p=1\text{ (line)},\ p=2\text{ (parabola)}.$$</div>
+      <div class="controls">
+        <label>x range
+          <select id="cvRange">
+            <option value="pos" selected>x ∈ [0, 10] (x and x² strongly correlated)</option>
+            <option value="sym">x ∈ [−5, 5] (x and x² uncorrelated)</option>
+          </select>
+        </label>
+      </div>
+      <div class="charts">
+        <figure><canvas id="cCurv"></canvas><figcaption><b>R² as the curvature varies.</b> Data y = x + c·x² + ε (50 equally spaced x, fixed noise with σ = 2) for c from −1 to 1: R² of the line (= r², orange), R² of the parabola (blue). They touch only around c = 0.</figcaption></figure>
+        <figure><canvas id="cGain"></canvas><figcaption><b>The gain explained.</b> R²<sub>quad</sub> − r² (blue) and (1 − r²)·r²<sub>yx²·x</sub> (red dots), computed separately: they coincide for every c, as Theorem 7 states.</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="qwarn">
+      <h2>10. Pitfalls and differences from the linear case</h2>
+      <ul>
+        <li><strong>R² never decreases when terms are added.</strong> With n points a polynomial of degree n − 1 gives R² = 1 and predicts nothing. Compare models with the adjusted R² or with the F test, not with the raw R².</li>
+        <li><strong>R² is not symmetric any more.</strong> In the linear case R² = r² is the same for y on x and x on y. A parabola in x is not a parabola in y, so the two regressions explain different fractions.</li>
+        <li><strong>Interpretation of b.</strong> In the parabola, dy/dx = b + 2cx depends on x: b alone is the slope at x = 0 only. The vertex is at x = −b/(2c).</li>
+        <li><strong>Extrapolation.</strong> A parabola eventually bends down (or up) outside the data. The cars fit, for instance, should not be used for speeds much higher than 25 mph.</li>
+        <li><strong>R² does not validate the model.</strong> A high R² can coexist with a wrong shape (look at the residuals), and a low R² can be correct when the noise is large. Anscombe II has r² = 0.67 with the line but R² = 1 with the parabola: same data, different models.</li>
+        <li><strong>Pearson's r with x² is not the answer either.</strong> r(y, x²)² is in general neither R²<sub>quad</sub> nor r²; only the multiple correlation r(y, ŷ) gives R².</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Statistics Homework · HMWK 9 · <a href="../index.html">All homeworks</a></p>
+  </footer>
+
+  <script src="../hw5/katex/katex.min.js"></script>
+  <script src="../hw5/katex/contrib/auto-render.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
