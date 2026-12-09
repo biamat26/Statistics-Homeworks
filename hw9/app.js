@@ -268,6 +268,62 @@
       card("Mean age at T", f(mean(age), 4), `theory (1 − e<sup>−λT</sup>)/λ = ${f((1 - Math.exp(-lam * T)) / lam, 4)}`);
   }
 
+
+  // =====================================================================
+  // Exercise 1.B — Cauchy–Schwarz and Hölder
+  // =====================================================================
+  let CS = null;
+  const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const pnorm = (a, p) => (p === Infinity ? Math.max(...a.map(Math.abs)) : Math.pow(a.reduce((s, v) => s + Math.abs(v) ** p, 0), 1 / p));
+  function csNew() {
+    const n = clampInt($("csN").value, 2, 200, 10), R = Math.random;
+    CS = { n, x: Array.from({ length: n }, () => gaussFrom(R)), z: Array.from({ length: n }, () => gaussFrom(R)) };
+    // simulation of random cosines
+    const N = 10000, cos = [];
+    for (let k = 0; k < N; k++) { let xy = 0, xx = 0, yy = 0; for (let i = 0; i < n; i++) { const a = gaussFrom(R), b = gaussFrom(R); xy += a * b; xx += a * a; yy += b * b; } cos.push(xy / Math.sqrt(xx * yy)); }
+    CS.cos = cos; csDraw();
+  }
+  const csY = () => { const e = +$("csE").value; return CS.x.map((v, i) => v + e * CS.z[i]); };
+  function csDraw() {
+    if (!CS) return;
+    const { x, z, n, cos } = CS, e = +$("csE").value, y = csY();
+    const xy = dot(x, y), nx = Math.sqrt(dot(x, x)), ny = Math.sqrt(dot(y, y)), sabs = x.reduce((s, v, i) => s + Math.abs(v * y[i]), 0);
+    let lag = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) lag += (x[i] * y[j] - x[j] * y[i]) ** 2; lag /= 2;
+    $("csCards").innerHTML =
+      card("|x · y|", f(Math.abs(xy), 5), `Σ|x<sub>i</sub>y<sub>i</sub>| = ${f(sabs, 5)}`) +
+      card("‖x‖ · ‖y‖", f(nx * ny, 5), "the Cauchy–Schwarz bound") +
+      card("cos θ = x·y / (‖x‖‖y‖)", f(xy / (nx * ny), 5), "always in [−1, 1]") +
+      card("‖x‖²‖y‖² − (x·y)²", f(nx * nx * ny * ny - xy * xy, 6), `Lagrange: ½ΣΣ(x<sub>i</sub>y<sub>j</sub> − x<sub>j</sub>y<sub>i</sub>)² = ${f(lag, 6)}`);
+    const pts = []; for (let k = 0; k <= 150; k++) { const ee = (3 * k) / 150, yy = x.map((v, i) => v + ee * z[i]); pts.push([ee, Math.abs(dot(x, yy)) / (nx * Math.sqrt(dot(yy, yy)))]); }
+    plot($("cCSnoise"), { xMin: 0, xMax: 3, yMin: 0, yMax: 1.05, series: [{ type: "line", color: css("--muted"), width: 1, dash: [4, 3], pts: [[0, 1], [3, 1]] }, { type: "line", color: css("--accent"), width: 2.4, pts }, { type: "dots", color: css("--red"), r: 5, pts: [[e, Math.abs(xy) / (nx * ny)]] }], legend: [["|x·y| / (‖x‖‖y‖)", css("--accent")], ["bound = 1", css("--muted"), true]], legendAt: "tr" });
+    const h = hist(cos, -1, 1, 50), pdf = []; for (let k = 0; k <= 200; k++) { const t = -1 + k / 100; pdf.push([t, Math.sqrt(n / (2 * Math.PI)) * Math.exp((-n * t * t) / 2)]); }
+    const ym = Math.max(...h.map((b) => b[2]), n >= 5 ? Math.sqrt(n / (2 * Math.PI)) : 0) * 1.12;
+    plot($("cCSsim"), { xMin: -1, xMax: 1, yMin: 0, yMax: ym, series: [{ type: "bars", color: css("--teal"), alpha: 0.55, bars: h }, { type: "line", color: css("--red"), width: 2, pts: pdf }], legend: [[`cos θ, n = ${n}`, css("--teal")], ["N(0, 1/n)", css("--red")]], legendAt: "tr" });
+    holderDraw();
+  }
+  function holderDraw() {
+    if (!CS) return;
+    const x = CS.x, y = csY(), p = +$("hP").value, q = p === 1 ? Infinity : p / (p - 1);
+    const sabs = x.reduce((s, v, i) => s + Math.abs(v * y[i]), 0), adot = Math.abs(dot(x, y));
+    const bound = (pp) => pnorm(x, pp) * pnorm(y, pp === 1 ? Infinity : pp / (pp - 1));
+    $("hPq").textContent = `q = p/(p − 1) = ${q === Infinity ? "∞" : f(q, 3)}`;
+    $("hCards").innerHTML =
+      card("‖x‖<sub>p</sub>", f(pnorm(x, p), 5), `p = ${f(p, 2)}`) + card("‖y‖<sub>q</sub>", f(pnorm(y, q), 5), `q = ${q === Infinity ? "∞" : f(q, 3)}`) +
+      card("‖x‖<sub>p</sub>‖y‖<sub>q</sub>", f(bound(p), 5), "Hölder bound") + card("Σ|x<sub>i</sub>y<sub>i</sub>| / bound", f(sabs / bound(p), 5), "≤ 1 for every p");
+    const B = []; let bm = 0; for (let k = 0; k <= 280; k++) { const pp = 1 + (7 * k) / 280, v = bound(pp); B.push([pp, v]); bm = Math.max(bm, v); }
+    const b2 = bound(2);
+    plot($("cHolder"), { xMin: 1, xMax: 8, yMin: 0, yMax: bm * 1.1, series: [
+      { type: "line", color: css("--muted"), width: 1, dash: [3, 3], pts: [[2, 0], [2, bm * 1.1]] },
+      { type: "line", color: css("--accent"), width: 2.4, pts: B },
+      { type: "line", color: css("--red"), width: 2, pts: [[1, sabs], [8, sabs]] },
+      { type: "line", color: css("--orange"), width: 1.6, dash: [6, 4], pts: [[1, adot], [8, adot]] },
+      { type: "dots", color: css("--gold"), r: 5, pts: [[2, b2]] }, { type: "dots", color: css("--accent"), r: 5.5, pts: [[p, bound(p)]] }],
+      legend: [["‖x‖p ‖y‖q", css("--accent")], ["Σ|xi yi|", css("--red")], ["|x·y|", css("--orange"), true], ["p = 2: Cauchy–Schwarz", css("--gold")]], legendAt: "br" });
+    const Y1 = [], Y2 = []; let ym = 0;
+    for (let k = 0; k <= 200; k++) { const a = (3 * k) / 200, v = a ** p / p + (q === Infinity ? 0 : 1 / q); Y1.push([a, v]); Y2.push([a, a]); ym = Math.max(ym, a); }
+    plot($("cYoung"), { xMin: 0, xMax: 3, yMin: 0, yMax: Math.max(ym, 3) * 1.05, series: [{ type: "line", color: css("--accent"), width: 2.4, pts: Y1 }, { type: "line", color: css("--red"), width: 2, pts: Y2 }, { type: "dots", color: css("--gold"), r: 5, pts: [[1, 1]] }], legend: [["a^p/p + b^q/q", css("--accent")], ["ab", css("--red")]], legendAt: "tl" });
+  }
+
   // =====================================================================
   // Exercise 2 — quadratic regression
   // =====================================================================
@@ -399,9 +455,13 @@
     $("qds").addEventListener("change", qLoad);
     $("qGo").addEventListener("click", qLoad);
     $("cvRange").addEventListener("change", curvature);
-    meth(); scheme(); simulate(); qLoad(); curvature();
+    $("csGo").addEventListener("click", csNew);
+    $("csN").addEventListener("change", csNew);
+    $("csE").addEventListener("input", csDraw);
+    $("hP").addEventListener("input", holderDraw);
+    meth(); scheme(); simulate(); csNew(); qLoad(); curvature();
     let rt, lw = window.innerWidth;
-    window.addEventListener("resize", () => { if (window.innerWidth === lw) return; lw = window.innerWidth; clearTimeout(rt); rt = setTimeout(() => { scheme(); drawP(); qRender(); curvature(); }, 300); });
+    window.addEventListener("resize", () => { if (window.innerWidth === lw) return; lw = window.innerWidth; clearTimeout(rt); rt = setTimeout(() => { scheme(); drawP(); csDraw(); qRender(); curvature(); }, 300); });
   }
   document.addEventListener("DOMContentLoaded", init);
 })();

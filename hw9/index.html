@@ -13,7 +13,7 @@
     <p><a href="../index.html">← Back to all homeworks</a></p>
     <span class="tag">HMWK 9</span>
     <h1>Poisson Process · Quadratic Regression and R²</h1>
-    <p class="subtitle">Exercise 1: simulate a Poisson process of rate λ, compare the empirical distributions of the interarrival and arrival times with the exponential and Gamma laws, and prove them. Exercise 2: fit a parabola by least squares and study the coefficient of determination, and when it equals the squared Pearson correlation.</p>
+    <p class="subtitle">Exercise 1: simulate a Poisson process of rate λ, compare the empirical distributions of the interarrival and arrival times with the exponential and Gamma laws, and prove them. Exercise 1.B: prove the Cauchy–Schwarz inequality, which normalizes r, and its generalization, Hölder's inequality. Exercise 2: fit a parabola by least squares and study the coefficient of determination, and when it equals the squared Pearson correlation.</p>
   </header>
 
   <main>
@@ -23,11 +23,13 @@
       <a href="#plab">3. Simulation</a>
       <a href="#proofs">4. Proofs</a>
       <a href="#more">5. Further properties</a>
-      <a href="#qls">6. Least-squares parabola</a>
-      <a href="#qlab">7. On a dataset</a>
-      <a href="#r2">8. R² and Pearson's r</a>
-      <a href="#curv">9. When do they coincide?</a>
-      <a href="#qwarn">10. Pitfalls</a>
+      <a href="#cs">6. Cauchy–Schwarz</a>
+      <a href="#holder">7. Hölder</a>
+      <a href="#qls">8. Least-squares parabola</a>
+      <a href="#qlab">9. On a dataset</a>
+      <a href="#r2">10. R² and Pearson's r</a>
+      <a href="#curv">11. When do they coincide?</a>
+      <a href="#qwarn">12. Pitfalls</a>
     </nav>
 
     <h2 class="part">Exercise 1 — The Poisson process</h2>
@@ -220,11 +222,114 @@ N(T) = number of arrivals ≤ T</code></pre>
       </ul>
     </section>
 
+    <h2 class="part">Exercise 1.B — The Cauchy–Schwarz and Hölder inequalities</h2>
+
+    <!-- ================================================================ -->
+    <section id="cs">
+      <h2>6. The Cauchy–Schwarz inequality</h2>
+      <p>For vectors x, y ∈ ℝ<sup>n</sup> with the dot product <span class="im">$x\cdot y=\sum_i x_iy_i$</span> and the Euclidean norm <span class="im">$\|x\|=\sqrt{x\cdot x}$</span>:</p>
+      <div class="math result">$$|x\cdot y|\le\|x\|\,\|y\|,\qquad\text{i.e.}\qquad \Bigl(\sum_{i=1}^n x_iy_i\Bigr)^2\le\sum_{i=1}^n x_i^2\,\sum_{i=1}^n y_i^2 ,$$</div>
+      <p>with <strong>equality if and only if x and y are linearly dependent</strong> (one is a multiple of the other). Geometrically, <span class="im">$x\cdot y=\|x\|\|y\|\cos\theta$</span> and the inequality says |cos θ| ≤ 1; but in ℝ<sup>n</sup> the angle is <em>defined</em> through this ratio, so the inequality has to be proved first, without geometry.</p>
+
+      <div class="box theorem"><h4>Theorem A — Cauchy–Schwarz</h4>
+        <p><strong>Proof 1 (discriminant).</strong> If y = 0 both sides are 0. Otherwise, for every real t the squared norm of x − ty is non-negative:</p>
+        <div class="math">$$0\le p(t)=\|x-ty\|^2=(x-ty)\cdot(x-ty)=\|x\|^2-2t\,(x\cdot y)+t^2\|y\|^2 .$$</div>
+        <p>p is a parabola in t with positive leading coefficient ‖y‖² that never goes below zero, so it has at most one real root and its discriminant is ≤ 0:</p>
+        <div class="math">$$\Delta=4(x\cdot y)^2-4\|x\|^2\|y\|^2\le 0\;\Longrightarrow\;(x\cdot y)^2\le\|x\|^2\|y\|^2\;\Longrightarrow\;|x\cdot y|\le\|x\|\,\|y\|.$$</div>
+        <p><strong>Equality.</strong> Δ = 0 means p has a (double) root t₀, i.e. ‖x − t₀y‖ = 0, i.e. x = t₀y. Conversely, if x = ty then |x·y| = |t|‖y‖² = ‖x‖‖y‖.</p>
+
+        <p><strong>Proof 2 (projection).</strong> Take the best t, the one minimizing p: <span class="im">$t^*=\frac{x\cdot y}{\|y\|^2}$</span> (so t*y is the orthogonal projection of x on y). Substituting,</p>
+        <div class="math">$$0\le\|x-t^*y\|^2=\|x\|^2-\frac{(x\cdot y)^2}{\|y\|^2}\;\Longrightarrow\;(x\cdot y)^2\le\|x\|^2\|y\|^2 .$$</div>
+        <p>The gap ‖x‖² − (x·y)²/‖y‖² is exactly the squared length of the component of x orthogonal to y: this is Pythagoras' theorem, and it is the same computation as SSE = SST(1 − r²) for the regression line.</p>
+
+        <p><strong>Proof 3 (Lagrange's identity).</strong> Expanding both sides gives an exact formula for the gap:</p>
+        <div class="math">$$\|x\|^2\|y\|^2-(x\cdot y)^2=\sum_{i}\sum_{j}x_i^2y_j^2-\sum_i\sum_j x_iy_ix_jy_j=\frac12\sum_{i=1}^n\sum_{j=1}^n\bigl(x_iy_j-x_jy_i\bigr)^2\ \ge 0 .$$</div>
+        <p>It is zero iff x<sub>i</sub>y<sub>j</sub> = x<sub>j</sub>y<sub>i</sub> for all i, j, i.e. the vectors are proportional. In ℝ³ the right side is ‖x × y‖², so this is the identity ‖x‖²‖y‖² = (x·y)² + ‖x × y‖², i.e. cos²θ + sin²θ = 1.</p>
+
+        <p><strong>Proof 4 (AM–GM, the idea behind Hölder).</strong> Let x, y ≠ 0 and normalize: a<sub>i</sub> = |x<sub>i</sub>|/‖x‖, b<sub>i</sub> = |y<sub>i</sub>|/‖y‖, so Σa<sub>i</sub>² = Σb<sub>i</sub>² = 1. Since (a − b)² ≥ 0 gives ab ≤ (a² + b²)/2,</p>
+        <div class="math">$$\frac{\sum_i|x_iy_i|}{\|x\|\,\|y\|}=\sum_i a_ib_i\le\sum_i\frac{a_i^2+b_i^2}{2}=\frac{1+1}{2}=1 ,$$</div>
+        <p>and |x·y| ≤ Σ|x<sub>i</sub>y<sub>i</sub>| by the triangle inequality. Replacing ab ≤ a²/2 + b²/2 with Young's inequality ab ≤ a<sup>p</sup>/p + b<sup>q</sup>/q gives Hölder (section 7).</p>
+      </div>
+
+      <h3>The same inequality everywhere</h3>
+      <p>Proofs 1 and 2 only used that the dot product is bilinear, symmetric and ⟨v, v⟩ ≥ 0. So the inequality holds in every (semi-)inner-product space, and in particular:</p>
+      <div class="two">
+        <div class="box"><h4>Random variables</h4>
+          <p>With ⟨X, Y⟩ = E[XY] (finite second moments):</p>
+          <div class="math">$$\bigl|E[XY]\bigr|\le\sqrt{E[X^2]\,E[Y^2]} .$$</div>
+          <p>Applied to X − μ<sub>X</sub> and Y − μ<sub>Y</sub>:</p>
+          <div class="math">$$|\operatorname{Cov}(X,Y)|\le\sigma_X\sigma_Y\;\Longrightarrow\;|\rho|\le1,$$</div>
+          <p>with |ρ| = 1 iff Y = a + bX almost surely. A side result: E|X| ≤ √E[X²] (take Y = 1), so a finite variance implies a finite mean.</p></div>
+        <div class="box"><h4>The normalization of r</h4>
+          <p>Take the centred data vectors u = (x<sub>i</sub> − x̄)<sub>i</sub> and v = (y<sub>i</sub> − ȳ)<sub>i</sub>. Then</p>
+          <div class="math">$$r=\frac{\sum_i(x_i-\bar x)(y_i-\bar y)}{\sqrt{\sum_i(x_i-\bar x)^2}\sqrt{\sum_i(y_i-\bar y)^2}}=\frac{u\cdot v}{\|u\|\,\|v\|}=\cos\theta_{uv}.$$</div>
+          <p>By Cauchy–Schwarz −1 ≤ r ≤ 1: dividing the covariance by s<sub>x</sub>s<sub>y</sub> is exactly what makes it a cosine. |r| = 1 iff v = tu, i.e. y<sub>i</sub> − ȳ = t(x<sub>i</sub> − x̄): all points on a line with slope t. r = 0 means the centred vectors are orthogonal.</p></div>
+      </div>
+      <p class="muted">The same argument gives R² ≤ 1 in Exercise 2 (R = r(y, ŷ) is a cosine too), and the triangle inequality ‖x + y‖ ≤ ‖x‖ + ‖y‖: ‖x + y‖² = ‖x‖² + 2x·y + ‖y‖² ≤ ‖x‖² + 2‖x‖‖y‖ + ‖y‖² = (‖x‖ + ‖y‖)². In terms of random variables: σ<sub>X+Y</sub> ≤ σ<sub>X</sub> + σ<sub>Y</sub>.</p>
+
+      <div class="controls">
+        <label>Dimension n <input id="csN" type="number" min="2" max="200" value="10"></label>
+        <label>Noise ε (y = x + ε·z) <input id="csE" type="range" min="0" max="3" step="0.01" value="0.8"></label>
+        <button id="csGo" class="primary">New vectors</button>
+      </div>
+      <div id="csCards" class="info-grid"></div>
+      <div class="charts">
+        <figure><canvas id="cCSnoise"></canvas><figcaption><b>When is the bound attained?</b> |x·y| / (‖x‖‖y‖) for y = x + ε·z (z random), as the noise ε grows. It equals 1 only at ε = 0, when y is a multiple of x. The dot marks the current ε.</figcaption></figure>
+        <figure><canvas id="cCSsim"></canvas><figcaption><b>10 000 random pairs</b> of vectors in ℝ<sup>n</sup> with i.i.d. N(0, 1) entries: histogram of the ratio x·y / (‖x‖‖y‖) (the cosine). It always lies in [−1, 1]; for large n it concentrates near 0 with sd ≈ 1/√n (red: N(0, 1/n)), because random high-dimensional vectors are nearly orthogonal.</figcaption></figure>
+      </div>
+    </section>
+
+    <!-- ================================================================ -->
+    <section id="holder">
+      <h2>7. The generalization: Hölder's inequality</h2>
+      <p>For p ≥ 1 define the <strong>p-norm</strong> <span class="im">$\|x\|_p=\bigl(\sum_i|x_i|^p\bigr)^{1/p}$</span>, with <span class="im">$\|x\|_\infty=\max_i|x_i|$</span>. Two exponents p, q are <strong>conjugate</strong> if</p>
+      <div class="math">$$\frac1p+\frac1q=1,\qquad p,q\in[1,\infty],\qquad\text{e.g. }(2,2),\ (3,\tfrac32),\ (4,\tfrac43),\ (1,\infty).$$</div>
+      <div class="math result">$$\text{Hölder:}\qquad \sum_{i=1}^n|x_iy_i|\le\|x\|_p\,\|y\|_q=\Bigl(\sum_i|x_i|^p\Bigr)^{1/p}\Bigl(\sum_i|y_i|^q\Bigr)^{1/q} .$$</div>
+      <p>For p = q = 2 it is exactly Cauchy–Schwarz. The proof follows Proof 4 above, with Young's inequality in place of ab ≤ (a² + b²)/2.</p>
+
+      <div class="box theorem"><h4>Lemma B — Young's inequality</h4>
+        <p>For a, b ≥ 0 and conjugate p, q ∈ (1, ∞):</p>
+        <div class="math result">$$ab\le\frac{a^p}{p}+\frac{b^q}{q},\qquad\text{with equality iff }a^p=b^q .$$</div>
+        <p><strong>Proof (concavity of the logarithm).</strong> If a = 0 or b = 0 it is trivial. Otherwise, since ln is concave and 1/p + 1/q = 1, the logarithm of a weighted average is at least the weighted average of the logarithms (Jensen's inequality):</p>
+        <div class="math">$$\ln\Bigl(\frac1p a^p+\frac1q b^q\Bigr)\ge\frac1p\ln a^p+\frac1q\ln b^q=\ln a+\ln b=\ln(ab).$$</div>
+        <p>ln is increasing, so ab ≤ a<sup>p</sup>/p + b<sup>q</sup>/q. ln is <em>strictly</em> concave, so equality holds only when the two points coincide: a<sup>p</sup> = b<sup>q</sup>.</p>
+        <p class="muted">Proof by areas: the curve s = t<sup>p−1</sup> is the same as t = s<sup>q−1</sup> (because (p − 1)(q − 1) = 1). The rectangle [0, a] × [0, b] is covered by the region under the curve up to t = a, with area ∫₀ᵃ t<sup>p−1</sup>dt = a<sup>p</sup>/p, and the region to its left up to s = b, with area b<sup>q</sup>/q. For p = 2 it is ab ≤ a²/2 + b²/2, the AM–GM inequality of Proof 4.</p>
+      </div>
+
+      <div class="box theorem"><h4>Theorem C — Hölder's inequality</h4>
+        <p>If x = 0 or y = 0 there is nothing to prove. Otherwise normalize: a<sub>i</sub> = |x<sub>i</sub>|/‖x‖<sub>p</sub>, b<sub>i</sub> = |y<sub>i</sub>|/‖y‖<sub>q</sub>, so that Σa<sub>i</sub><sup>p</sup> = Σb<sub>i</sub><sup>q</sup> = 1. Apply Young to each term and sum:</p>
+        <div class="math">$$\frac{\sum_i|x_iy_i|}{\|x\|_p\,\|y\|_q}=\sum_i a_ib_i\le\frac1p\sum_i a_i^p+\frac1q\sum_i b_i^q=\frac1p+\frac1q=1 .$$</div>
+        <p><strong>Equality</strong> iff a<sub>i</sub><sup>p</sup> = b<sub>i</sub><sup>q</sup> for every i, i.e. |x<sub>i</sub>|<sup>p</sup> and |y<sub>i</sub>|<sup>q</sup> are proportional. For p = 2 this gives back |x<sub>i</sub>| ∝ |y<sub>i</sub>|.</p>
+        <p><strong>The case p = 1, q = ∞</strong> is direct: Σ|x<sub>i</sub>y<sub>i</sub>| ≤ max<sub>j</sub>|y<sub>j</sub>| · Σ|x<sub>i</sub>| = ‖x‖<sub>1</sub>‖y‖<sub>∞</sub>.</p>
+      </div>
+
+      <h3>Versions and consequences</h3>
+      <ul>
+        <li><strong>Integrals and expectations.</strong> The same proof, with sums replaced by integrals, gives <span class="im">$E|XY|\le\bigl(E|X|^p\bigr)^{1/p}\bigl(E|Y|^q\bigr)^{1/q}$</span> and <span class="im">$\int|fg|\le\|f\|_p\|g\|_q$</span>. The normalization step uses E[a<sup>p</sup>] = 1 instead of Σa<sub>i</sub><sup>p</sup> = 1.</li>
+        <li><strong>Lyapunov's inequality and moments.</strong> Take Y = 1 and apply Hölder to |X|<sup>r</sup> with exponent s/r: for 0 &lt; r ≤ s, <span class="im">$\bigl(E|X|^r\bigr)^{1/r}\le\bigl(E|X|^s\bigr)^{1/s}$</span>. So a finite s-th moment implies finite lower moments, and convergence in L<sup>s</sup> implies convergence in L<sup>r</sup> (the modes of convergence of Homework 7). Note that this needs a probability measure (total mass 1): for vectors in ℝ<sup>n</sup> the inequality goes the other way, ‖x‖<sub>s</sub> ≤ ‖x‖<sub>r</sub>.</li>
+        <li><strong>Minkowski's inequality</strong> (triangle inequality for ‖·‖<sub>p</sub>). Write |x<sub>i</sub> + y<sub>i</sub>|<sup>p</sup> ≤ |x<sub>i</sub>||x<sub>i</sub> + y<sub>i</sub>|<sup>p−1</sup> + |y<sub>i</sub>||x<sub>i</sub> + y<sub>i</sub>|<sup>p−1</sup> and apply Hölder to each term with (p, q), where (p − 1)q = p:
+          <div class="math">$$\|x+y\|_p^p\le\bigl(\|x\|_p+\|y\|_p\bigr)\,\|x+y\|_p^{\,p-1}\;\Longrightarrow\;\|x+y\|_p\le\|x\|_p+\|y\|_p .$$</div>
+          This is what makes ‖·‖<sub>p</sub> a norm for p ≥ 1.</li>
+        <li><strong>Generalized Hölder.</strong> With 1/p<sub>1</sub> + … + 1/p<sub>k</sub> = 1: <span class="im">$\sum_i|x^{(1)}_i\cdots x^{(k)}_i|\le\prod_j\|x^{(j)}\|_{p_j}$</span>, proved by induction on k.</li>
+        <li><strong>Why only Cauchy–Schwarz normalizes r.</strong> Only p = 2 comes from an inner product: the bound ‖x‖<sub>2</sub>‖y‖<sub>2</sub> is the only one in the family that is invariant under rotations and makes the ratio a cosine. With p ≠ 2 the ratio Σ|x<sub>i</sub>y<sub>i</sub>|/(‖x‖<sub>p</sub>‖y‖<sub>q</sub>) is still ≤ 1, but it has no geometric meaning as an angle.</li>
+      </ul>
+
+      <div class="controls">
+        <label>p <input id="hP" type="range" min="1.05" max="8" step="0.01" value="3"></label>
+        <span id="hPq" class="mono"></span>
+      </div>
+      <div id="hCards" class="info-grid"></div>
+      <div class="charts">
+        <figure><canvas id="cHolder"></canvas><figcaption><b>Hölder bound as a function of p</b> for the vectors x, y of section 6. ‖x‖<sub>p</sub>‖y‖<sub>q</sub> (blue) is always above Σ|x<sub>i</sub>y<sub>i</sub>| (red line) and |x·y| (dashed). p = 2 (Cauchy–Schwarz) is marked; the dot is the chosen p.</figcaption></figure>
+        <figure><canvas id="cYoung"></canvas><figcaption><b>Young's inequality</b> for the chosen p and b = 1: the product ab (red) stays below a<sup>p</sup>/p + b<sup>q</sup>/q (blue), touching it only at a<sup>p</sup> = b<sup>q</sup>, i.e. a = 1.</figcaption></figure>
+      </div>
+    </section>
+
     <h2 class="part">Exercise 2 — Regression with a parabola</h2>
 
     <!-- ================================================================ -->
     <section id="qls">
-      <h2>6. The least-squares parabola</h2>
+      <h2>8. The least-squares parabola</h2>
       <p>Instead of the line ŷ = a + bx of Homework 8 we fit</p>
       <div class="math">$$\hat y = a + b\,x + c\,x^2,\qquad \min_{a,b,c}\;S(a,b,c)=\sum_{i=1}^n\bigl(y_i-a-bx_i-cx_i^2\bigr)^2 .$$</div>
       <p>The model is curved in x but <strong>linear in the parameters</strong> a, b, c, so it is still a <em>linear</em> regression with two regressors (x and x²) and the solution is again given by linear equations. Setting the three partial derivatives to zero:</p>
@@ -239,7 +344,7 @@ N(T) = number of arrivals ≤ T</code></pre>
 
     <!-- ================================================================ -->
     <section id="qlab">
-      <h2>7. On a dataset</h2>
+      <h2>9. On a dataset</h2>
       <div class="controls">
         <label>Dataset
           <select id="qds">
@@ -296,7 +401,7 @@ N(T) = number of arrivals ≤ T</code></pre>
 
     <!-- ================================================================ -->
     <section id="r2">
-      <h2>8. The coefficient of determination</h2>
+      <h2>10. The coefficient of determination</h2>
       <p>Let SST = Σ(y<sub>i</sub> − ȳ)² be the total variability of y, SSE = Σ(y<sub>i</sub> − ŷ<sub>i</sub>)² the residual (unexplained) one and SSR = Σ(ŷ<sub>i</sub> − ȳ)² the variability of the fitted values. Then</p>
       <div class="math result">$$R^2 = 1-\frac{\text{SSE}}{\text{SST}} = \frac{\text{SSR}}{\text{SST}}\in[0,1]:\ \text{the fraction of the variance of }y\text{ explained by the model}.$$</div>
       <div class="box theorem"><h4>Theorem 5 — SST = SSR + SSE (requires an intercept)</h4>
@@ -324,7 +429,7 @@ N(T) = number of arrivals ≤ T</code></pre>
 
     <!-- ================================================================ -->
     <section id="curv">
-      <h2>9. When does R²<sub>quad</sub> coincide with r²?</h2>
+      <h2>11. When does R²<sub>quad</sub> coincide with r²?</h2>
       <p>To measure exactly how much x² adds, remove from y and from x² the part explained by the line (the Frisch–Waugh–Lovell idea). Let</p>
       <ul>
         <li>e<sub>i</sub> = residuals of the regression of y on (1, x): the line fit, with Σe<sub>i</sub>² = SSE<sub>lin</sub> = (1 − r²)SST;</li>
@@ -345,7 +450,7 @@ N(T) = number of arrivals ≤ T</code></pre>
         <li><strong>The data are curved</strong>: the line leaves a U-shaped residual pattern, which is correlated with u, and R²<sub>quad</sub> &gt; r² strictly.</li>
         <li><strong>Orthogonal design.</strong> If the x values are symmetric around 0, then Σx<sub>i</sub>³ = Σx<sub>i</sub> = 0, x and x² are uncorrelated, u is just x² − mean(x²) and R²<sub>quad</sub> = r²(y, x) + r²(y, x²): the two contributions simply add up.</li>
       </ul>
-      <p>The F statistic above is the standard test of H<sub>0</sub>: c = 0 (it equals the square of the t statistic of ĉ). The table in section 7 reports it, together with the <strong>adjusted R²</strong>, which penalizes the extra parameter:</p>
+      <p>The F statistic above is the standard test of H<sub>0</sub>: c = 0 (it equals the square of the t statistic of ĉ). The table in section 9 reports it, together with the <strong>adjusted R²</strong>, which penalizes the extra parameter:</p>
       <div class="math">$$\bar R^2 = 1-(1-R^2)\,\frac{n-1}{n-p-1},\qquad p=1\text{ (line)},\ p=2\text{ (parabola)}.$$</div>
       <div class="controls">
         <label>x range
@@ -363,7 +468,7 @@ N(T) = number of arrivals ≤ T</code></pre>
 
     <!-- ================================================================ -->
     <section id="qwarn">
-      <h2>10. Pitfalls and differences from the linear case</h2>
+      <h2>12. Pitfalls and differences from the linear case</h2>
       <ul>
         <li><strong>R² never decreases when terms are added.</strong> With n points a polynomial of degree n − 1 gives R² = 1 and predicts nothing. Compare models with the adjusted R² or with the F test, not with the raw R².</li>
         <li><strong>R² is not symmetric any more.</strong> In the linear case R² = r² is the same for y on x and x on y. A parabola in x is not a parabola in y, so the two regressions explain different fractions.</li>

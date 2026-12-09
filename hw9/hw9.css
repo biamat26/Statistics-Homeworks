@@ -196,3 +196,6 @@ body:not(.show-bern) .bern { display: none !important; }
 #qR2 td:not(:first-child), #pTable td:not(:first-child) { font-family: ui-monospace, Consolas, monospace; white-space: nowrap; }
 h3 { margin-top: 1.6rem; }
 .math { overflow-x: auto; overflow-y: hidden; }
+.controls input[type="range"] { min-width: 160px; }
+#hPq { align-self: center; color: var(--muted); }
+#csCards .label, #hCards .label { text-transform: none; }
